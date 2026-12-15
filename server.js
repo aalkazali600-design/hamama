@@ -1,20 +1,25 @@
 import express from 'express';
+import pg from 'pg';
 import { OAuth2Client } from 'google-auth-library';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-const { GOOGLE_CLIENT_ID, PORT = 3000, NODE_ENV } = process.env;
-if (!GOOGLE_CLIENT_ID) {
-  console.error('ضع GOOGLE_CLIENT_ID في ملف .env (شوف README.md)');
+const { GOOGLE_CLIENT_ID, DATABASE_URL, PORT = 3000, NODE_ENV } = process.env;
+if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
+  console.error('لازم تضيف GOOGLE_CLIENT_ID و DATABASE_URL في متغيرات البيئة');
   process.exit(1);
 }
 
 const google = new OAuth2Client(GOOGLE_CLIENT_ID);
-const FILE = 'db.json';
-const db = existsSync(FILE)
-  ? JSON.parse(readFileSync(FILE, 'utf8'))
-  : { users: {}, sessions: {}, posts: [] };
-const save = () => writeFileSync(FILE, JSON.stringify(db));
+const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: true, max: 5 });
+const q = (text, params) => pool.query(text, params).then(r => r.rows);
+
+await pool.query(`
+create table if not exists users(id text primary key, sub text unique not null, name text, email text, picture text, created bigint);
+create table if not exists sessions(sid text primary key, uid text not null references users(id), exp bigint not null);
+create table if not exists posts(id text primary key, uid text not null references users(id), text text not null, t bigint not null);
+create table if not exists likes(post_id text references posts(id) on delete cascade, uid text references users(id), primary key(post_id, uid));
+create table if not exists comments(id serial primary key, post_id text references posts(id) on delete cascade, uid text references users(id), text text not null, t bigint not null);
+`);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -24,108 +29,118 @@ app.get('/', (_, res) => res.sendFile('index.html', { root: process.cwd() }));
 const DAY = 86400000;
 const getCookie = (req, k) =>
   (req.headers.cookie || '').split(';').map(c => c.trim().split('=')).find(([n]) => n === k)?.[1];
-const pub = u => ({ id: u.id, name: u.name, picture: u.picture });
 const clean = (s, n) => String(s || '').trim().slice(0, n);
-
-function auth(req, res, next) {
-  const s = db.sessions[getCookie(req, 'sid')];
-  if (!s || s.exp < Date.now() || !db.users[s.uid]) {
-    return res.status(401).json({ error: 'سجّل دخولك أولاً' });
-  }
-  req.user = db.users[s.uid];
-  next();
-}
-
-const view = (p, me) => ({
-  id: p.id, text: p.text, t: p.t,
-  author: pub(db.users[p.uid]),
-  likes: p.likes.length,
-  liked: p.likes.includes(me.id),
-  mine: p.uid === me.id,
-  comments: p.comments.map(c => ({ author: pub(db.users[c.uid]), text: c.text })),
+const wrap = fn => (req, res, next) => fn(req, res, next).catch(e => {
+  console.error(e);
+  res.status(500).json({ error: 'خطأ في الخادم، حاول مرة ثانية' });
 });
+
+const auth = wrap(async (req, res, next) => {
+  const sid = getCookie(req, 'sid');
+  const [u] = sid
+    ? await q('select u.* from sessions s join users u on u.id=s.uid where s.sid=$1 and s.exp>$2', [sid, Date.now()])
+    : [];
+  if (!u) return res.status(401).json({ error: 'سجّل دخولك أولاً' });
+  req.user = u;
+  next();
+});
+
+const pub = u => ({ id: u.id, name: u.name, picture: u.picture });
+
+async function loadPosts(me, id) {
+  const posts = await q(
+    `select p.id, p.text, p.t, p.uid, u.name, u.picture,
+       (select count(*)::int from likes l where l.post_id=p.id) as likes,
+       exists(select 1 from likes l where l.post_id=p.id and l.uid=$1) as liked
+     from posts p join users u on u.id=p.uid
+     ${id ? 'where p.id=$2' : ''} order by p.t desc limit 100`,
+    id ? [me.id, id] : [me.id]);
+  if (!posts.length) return [];
+  const cm = await q(
+    `select c.post_id, c.text, u.id, u.name, u.picture
+     from comments c join users u on u.id=c.uid
+     where c.post_id = any($1) order by c.id`, [posts.map(p => p.id)]);
+  return posts.map(p => ({
+    id: p.id, text: p.text, t: Number(p.t),
+    author: { id: p.uid, name: p.name, picture: p.picture },
+    likes: p.likes, liked: p.liked, mine: p.uid === me.id,
+    comments: cm.filter(c => c.post_id === p.id)
+      .map(c => ({ author: { id: c.id, name: c.name, picture: c.picture }, text: c.text })),
+  }));
+}
 
 app.get('/api/config', (_, res) => res.json({ clientId: GOOGLE_CLIENT_ID }));
 
 // تسجيل الدخول / إنشاء الحساب: نتحقق من توكن غوغل على الخادم
-app.post('/api/auth/google', async (req, res) => {
+app.post('/api/auth/google', wrap(async (req, res) => {
+  let p;
   try {
     const ticket = await google.verifyIdToken({
       idToken: String(req.body.credential || ''),
       audience: GOOGLE_CLIENT_ID,
     });
-    const p = ticket.getPayload();
-    if (!p.email_verified) return res.status(403).json({ error: 'البريد غير موثّق عند غوغل' });
-
-    let user = Object.values(db.users).find(u => u.sub === p.sub);
-    const isNew = !user;
-    if (isNew) {
-      user = { id: randomBytes(8).toString('hex'), sub: p.sub, created: Date.now() };
-      db.users[user.id] = user;
-    }
-    Object.assign(user, { name: p.name || p.email, email: p.email, picture: p.picture || '' });
-
-    const sid = randomBytes(32).toString('hex');
-    db.sessions[sid] = { uid: user.id, exp: Date.now() + 30 * DAY };
-    save();
-    res.setHeader('Set-Cookie',
-      `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${NODE_ENV === 'production' ? '; Secure' : ''}`);
-    res.json({ user: pub(user), isNew });
+    p = ticket.getPayload();
   } catch {
-    res.status(401).json({ error: 'تعذر التحقق من حساب غوغل' });
+    return res.status(401).json({ error: 'تعذر التحقق من حساب غوغل' });
   }
-});
+  if (!p.email_verified) return res.status(403).json({ error: 'البريد غير موثّق عند غوغل' });
+
+  const [u] = await q(
+    `insert into users(id,sub,name,email,picture,created) values($1,$2,$3,$4,$5,$6)
+     on conflict(sub) do update set name=excluded.name, email=excluded.email, picture=excluded.picture
+     returning *, (xmax = 0) as is_new`,
+    [randomBytes(8).toString('hex'), p.sub, p.name || p.email, p.email, p.picture || '', Date.now()]);
+
+  await q('delete from sessions where exp<$1', [Date.now()]);
+  const sid = randomBytes(32).toString('hex');
+  await q('insert into sessions(sid,uid,exp) values($1,$2,$3)', [sid, u.id, Date.now() + 30 * DAY]);
+  res.setHeader('Set-Cookie',
+    `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${NODE_ENV === 'production' ? '; Secure' : ''}`);
+  res.json({ user: pub(u), isNew: u.is_new });
+}));
 
 app.get('/api/me', auth, (req, res) => res.json({ user: pub(req.user) }));
 
-app.post('/api/logout', (req, res) => {
-  delete db.sessions[getCookie(req, 'sid')];
-  save();
+app.post('/api/logout', wrap(async (req, res) => {
+  const sid = getCookie(req, 'sid');
+  if (sid) await q('delete from sessions where sid=$1', [sid]);
   res.setHeader('Set-Cookie', 'sid=; HttpOnly; Path=/; Max-Age=0');
   res.json({ ok: true });
-});
+}));
 
-app.get('/api/posts', auth, (req, res) =>
-  res.json(db.posts.slice(0, 100).map(p => view(p, req.user))));
+app.get('/api/posts', auth, wrap(async (req, res) => res.json(await loadPosts(req.user))));
 
-app.post('/api/posts', auth, (req, res) => {
+app.post('/api/posts', auth, wrap(async (req, res) => {
   const text = clean(req.body.text, 280);
   if (!text) return res.status(400).json({ error: 'المنشور فاضي' });
-  const p = { id: randomBytes(6).toString('hex'), uid: req.user.id, text, t: Date.now(), likes: [], comments: [] };
-  db.posts.unshift(p);
-  save();
-  res.json(view(p, req.user));
-});
+  const id = randomBytes(6).toString('hex');
+  await q('insert into posts(id,uid,text,t) values($1,$2,$3,$4)', [id, req.user.id, text, Date.now()]);
+  res.json((await loadPosts(req.user, id))[0]);
+}));
 
-const find = (req, res) => {
-  const p = db.posts.find(x => x.id === req.params.id);
-  if (!p) res.status(404).json({ error: 'المنشور غير موجود' });
-  return p;
-};
+const exists = async (id) => (await q('select uid from posts where id=$1', [id]))[0];
 
-app.post('/api/posts/:id/like', auth, (req, res) => {
-  const p = find(req, res); if (!p) return;
-  const i = p.likes.indexOf(req.user.id);
-  if (i < 0) p.likes.push(req.user.id); else p.likes.splice(i, 1);
-  save();
-  res.json(view(p, req.user));
-});
+app.post('/api/posts/:id/like', auth, wrap(async (req, res) => {
+  if (!await exists(req.params.id)) return res.status(404).json({ error: 'المنشور غير موجود' });
+  const del = await q('delete from likes where post_id=$1 and uid=$2 returning 1', [req.params.id, req.user.id]);
+  if (!del.length) await q('insert into likes(post_id,uid) values($1,$2) on conflict do nothing', [req.params.id, req.user.id]);
+  res.json((await loadPosts(req.user, req.params.id))[0]);
+}));
 
-app.post('/api/posts/:id/comments', auth, (req, res) => {
-  const p = find(req, res); if (!p) return;
+app.post('/api/posts/:id/comments', auth, wrap(async (req, res) => {
+  if (!await exists(req.params.id)) return res.status(404).json({ error: 'المنشور غير موجود' });
   const text = clean(req.body.text, 200);
   if (!text) return res.status(400).json({ error: 'التعليق فاضي' });
-  p.comments.push({ uid: req.user.id, text });
-  save();
-  res.json(view(p, req.user));
-});
+  await q('insert into comments(post_id,uid,text,t) values($1,$2,$3,$4)', [req.params.id, req.user.id, text, Date.now()]);
+  res.json((await loadPosts(req.user, req.params.id))[0]);
+}));
 
-app.delete('/api/posts/:id', auth, (req, res) => {
-  const p = find(req, res); if (!p) return;
+app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
+  const p = await exists(req.params.id);
+  if (!p) return res.status(404).json({ error: 'المنشور غير موجود' });
   if (p.uid !== req.user.id) return res.status(403).json({ error: 'ما تقدر تحذف منشور غيرك' });
-  db.posts = db.posts.filter(x => x !== p);
-  save();
+  await q('delete from posts where id=$1', [req.params.id]);
   res.json({ ok: true });
-});
+}));
 
-app.listen(PORT, () => console.log(`حمامة تعمل على http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`حمامة تعمل على المنفذ ${PORT}`));
