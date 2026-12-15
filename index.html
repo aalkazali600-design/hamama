@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حمامة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#EAF1F6;--card:#fff;--ink:#122033;--mute:#5E6E80;--line:#D6E0E9;--acc:#0E7C86;--accink:#fff;--like:#D93A57;--soft:#E3F2F3;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1722;--card:#162231;--ink:#E8EEF4;--mute:#93A3B5;--line:#243447;--acc:#3CC2CC;--accink:#08222a;--like:#FF6B85;--soft:#16323a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1722;--card:#162231;--ink:#E8EEF4;--mute:#93A3B5;--line:#243447;--acc:#3CC2CC;--accink:#08222a;--like:#FF6B85;--soft:#16323a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,"Segoe UI",sans-serif;line-height:1.7;font-size:16px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:980px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.logo{font-family:"Reem Kufi",Tahoma,sans-serif;font-weight:700;font-size:28px;color:var(--acc);margin:0;white-space:nowrap}
+.search{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 16px}
+.icon{border:1px solid var(--line);background:none;border-radius:999px;width:40px;height:40px;font-size:18px}
+.wrap{max-width:980px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{order:2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:18px}
+.compose{display:flex;gap:12px;margin-bottom:16px}
+.compose>div{flex:1;min-width:0}
+textarea{width:100%;border:0;background:none;resize:none;min-height:70px;outline:none;font-size:17px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.cnt{color:var(--mute);font-size:14px}.cnt.over{color:var(--like)}
+.btn{background:var(--acc);color:var(--accink);border:0;border-radius:999px;padding:8px 22px;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:none;color:var(--acc);border:1px solid var(--acc);padding:4px 14px;font-size:14px}
+.btn.ghost.on{background:var(--soft)}
+.post{display:flex;gap:12px;margin-bottom:12px}
+.post .body{flex:1;min-width:0}
+.meta{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.meta b{font-weight:600}.meta span{color:var(--mute);font-size:14px}
+.txt{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{color:var(--acc);background:none;border:0;padding:0;font-weight:500}
+.acts{display:flex;gap:6px}
+.acts button{background:none;border:0;color:var(--mute);padding:4px 10px;border-radius:999px;font-size:15px}
+.acts button:hover{background:var(--soft)}
+.acts .liked{color:var(--like);font-weight:600}
+.cm{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.cm p{margin:4px 0;font-size:15px}.cm p b{font-weight:600}
+.cm form{display:flex;gap:8px;margin-top:8px}
+.cm input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px}
+aside h2{font-size:17px;margin:0 0 10px;font-weight:600}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.who .av{width:36px;height:36px;font-size:15px}
+.who div{flex:1;min-width:0;line-height:1.4}.who small{color:var(--mute);display:block}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--soft);border-radius:999px;padding:2px 12px}
+.empty{text-align:center;color:var(--mute);padding:32px 12px}
+.filter{background:var(--soft);border-radius:10px;padding:8px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.filter button{background:none;border:0;color:var(--acc);font-weight:600}
+.auth{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
+.auth[hidden],#gf[hidden],.gbtn[hidden],#out[hidden]{display:none}
+.box{width:100%;max-width:400px;text-align:center}
+.box h2{font-size:20px;margin:8px 0 4px;font-weight:600}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:999px;padding:10px;font-weight:500;margin-top:16px}
+.fld{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.demo{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--mute);margin:16px 0 0}
+#gf{margin-top:16px;text-align:start}#gf .btn{width:100%;padding:10px}
+#gf label{font-size:14px;color:var(--mute)}
+img.av{object-fit:cover}
+.me{display:flex;align-items:center;gap:8px;margin-inline-start:auto;font-size:14px}
+.me .av{width:32px;height:32px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="auth" class="auth" hidden>
+<div class="card box">
+<div class="logo">حمامة</div>
+<h2>سجّل دخولك أو أنشئ حساباً</h2>
+<p class="cnt">ادخل بحساب غوغل، وإذا ما عندك حساب في حمامة ينشأ لك تلقائياً.</p>
+<div id="gbtn" style="display:flex;justify-content:center;margin-top:16px;min-height:44px"></div>
+<p class="demo" id="err" hidden></p>
+</div></div>
+<header><div class="bar">
+<h1 class="logo">حمامة</h1>
+<div class="me" id="me" hidden></div>
+<button class="icon" id="theme" aria-label="تبديل الوضع الداكن">◐</button>
+<button class="icon" id="out" hidden style="width:auto;padding:0 14px;font-size:14px">خروج</button>
+</div></header>
+<main class="wrap" style="grid-template-columns:minmax(0,640px);justify-content:center">
+<section>
+<form class="card compose" id="f">
+<div id="meav"></div>
+<div>
+<textarea id="t" placeholder="شنو يدور في بالك؟" maxlength="400" aria-label="منشور جديد"></textarea>
+<div class="row"><span class="cnt" id="c">280</span><button class="btn" id="pub" disabled>انشر</button></div>
+</div>
+</form>
+<p class="demo" id="msg" hidden style="margin:0 0 12px"></p>
+<div id="feed"></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const av=u=>/^https:\/\//.test(u.picture||'')
+ ?`<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`
+ :`<div class="av" style="background:hsl(${[...u.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360} 50% 40%)" aria-hidden="true">${esc(u.name[0]||'؟')}</div>`;
+function ago(t){const d=Math.max(1,Math.round((Date.now()-t)/60000));if(d<60)return'قبل '+d+' دقيقة';const h=Math.round(d/60);return h<24?'قبل '+h+' ساعة':'قبل '+Math.round(h/24)+' يوم'}
+function flash(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(flash.id);flash.id=setTimeout(()=>m.hidden=true,3500)}
+async function api(p,o={}){
+ const r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json'},body:o.body&&JSON.stringify(o.body)});
+ const d=await r.json().catch(()=>({}));
+ if(r.status===401&&p!=='/auth/google'){showAuth();throw new Error(d.error||'سجّل دخولك')}
+ if(!r.ok)throw new Error(d.error||'صار خطأ، حاول مرة ثانية');
+ return d}
+let me=null,posts=[],open={};
+
+function showAuth(){me=null;$('#auth').hidden=false;$('#me').hidden=true;$('#out').hidden=true}
+async function enter(user){
+ me=user;$('#auth').hidden=true;$('#out').hidden=false;
+ $('#me').hidden=false;$('#me').innerHTML=av(user)+'<span>'+esc(user.name)+'</span>';
+ $('#meav').innerHTML=av(user);
+ try{posts=await api('/posts');render()}catch(e){flash(e.message)}}
+
+function render(){
+ $('#feed').innerHTML=posts.length?posts.map(p=>`<article class="card post" data-id="${p.id}">${av(p.author)}<div class="body">
+<div class="meta"><b>${esc(p.author.name)}</b><span>${ago(p.t)}</span>${p.mine?'<button class="tag" style="margin-inline-start:auto;color:var(--mute)" data-act="del">حذف</button>':''}</div>
+<div class="txt">${esc(p.text)}</div>
+<div class="acts"><button data-act="like" class="${p.liked?'liked':''}" aria-pressed="${p.liked}">${p.liked?'♥':'♡'} ${p.likes}</button><button data-act="cm">💬 ${p.comments.length}</button></div>
+${open[p.id]?`<div class="cm">${p.comments.map(c=>`<p><b>${esc(c.author.name)}:</b> ${esc(c.text)}</p>`).join('')}<form data-act="send"><input maxlength="200" placeholder="اكتب تعليقاً" aria-label="تعليق"><button class="btn ghost">رد</button></form></div>`:''}
+</div></article>`).join(''):'<div class="card empty">ما فيه منشورات بعد. اكتب أول منشور!</div>'}
+
+const swap=n=>{posts=posts.map(p=>p.id===n.id?n:p);render()};
+const t=$('#t'),pub=$('#pub'),c=$('#c');
+t.addEventListener('input',()=>{const r=280-t.value.length;c.textContent=r;c.classList.toggle('over',r<0);pub.disabled=!t.value.trim()||r<0});
+$('#f').addEventListener('submit',async e=>{e.preventDefault();pub.disabled=true;
+ try{const p=await api('/posts',{method:'POST',body:{text:t.value}});posts.unshift(p);t.value='';c.textContent=280;render()}catch(er){flash(er.message);pub.disabled=false}});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');if(!b||b.tagName==='FORM')return;
+ const card=b.closest('.post');if(!card)return;const id=card.dataset.id,a=b.dataset.act;
+ try{
+  if(a==='like')swap(await api(`/posts/${id}/like`,{method:'POST'}));
+  else if(a==='cm'){open[id]=!open[id];render()}
+  else if(a==='del'){await api(`/posts/${id}`,{method:'DELETE'});posts=posts.filter(p=>p.id!==id);render()}
+ }catch(er){flash(er.message)}});
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('[data-act="send"]');if(!f)return;e.preventDefault();
+ const i=f.querySelector('input'),x=i.value.trim();if(!x)return;
+ try{swap(await api(`/posts/${f.closest('.post').dataset.id}/comments`,{method:'POST',body:{text:x}}))}catch(er){flash(er.message)}});
+$('#theme').addEventListener('click',()=>{const d=document.documentElement;d.dataset.theme=getComputedStyle(d).colorScheme==='dark'?'light':'dark'});
+$('#out').addEventListener('click',async()=>{
+ try{await api('/logout',{method:'POST'})}catch(_){}
+ try{google.accounts.id.disableAutoSelect()}catch(_){}
+ posts=[];render();showAuth()});
+
+async function boot(){
+ const {clientId}=await (await fetch('/api/config')).json();
+ await new Promise(r=>{const i=setInterval(()=>{if(window.google&&google.accounts){clearInterval(i);r()}},100)});
+ google.accounts.id.initialize({client_id:clientId,callback:async r=>{
+  try{const d=await api('/auth/google',{method:'POST',body:{credential:r.credential}});$('#err').hidden=true;await enter(d.user)}
+  catch(er){$('#err').textContent=er.message;$('#err').hidden=false}}});
+ google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',text:'continue_with',shape:'pill',locale:'ar'});
+ try{const d=await api('/me');await enter(d.user)}catch(_){showAuth()}}
+boot();
+</script>
+</body>
+</html>
