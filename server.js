@@ -19,6 +19,8 @@ create table if not exists sessions(sid text primary key, uid text not null refe
 create table if not exists posts(id text primary key, uid text not null references users(id), text text not null, t bigint not null);
 create table if not exists likes(post_id text references posts(id) on delete cascade, uid text references users(id), primary key(post_id, uid));
 create table if not exists comments(id serial primary key, post_id text references posts(id) on delete cascade, uid text references users(id), text text not null, t bigint not null);
+alter table users add column if not exists bio text default '';
+create table if not exists follows(follower text references users(id), followee text references users(id), primary key(follower, followee));
 `);
 
 const app = express();
@@ -47,14 +49,21 @@ const auth = wrap(async (req, res, next) => {
 
 const pub = u => ({ id: u.id, name: u.name, picture: u.picture });
 
-async function loadPosts(me, id) {
+async function loadPosts(me, { id, by, following, search } = {}) {
+  const params = [me.id], where = [];
+  const add = (sql, v) => { params.push(v); where.push(sql.replace('?', '$' + params.length)); };
+  if (id) add('p.id=?', id);
+  if (by) add('p.uid=?', by);
+  if (following) where.push('(p.uid in (select followee from follows where follower=$1) or p.uid=$1)');
+  if (search) add('p.text ilike ?', '%' + search.replace(/[%_\\]/g, '\\$&') + '%');
   const posts = await q(
     `select p.id, p.text, p.t, p.uid, u.name, u.picture,
        (select count(*)::int from likes l where l.post_id=p.id) as likes,
-       exists(select 1 from likes l where l.post_id=p.id and l.uid=$1) as liked
+       exists(select 1 from likes l where l.post_id=p.id and l.uid=$1) as liked,
+       exists(select 1 from follows f where f.follower=$1 and f.followee=p.uid) as followed
      from posts p join users u on u.id=p.uid
-     ${id ? 'where p.id=$2' : ''} order by p.t desc limit 100`,
-    id ? [me.id, id] : [me.id]);
+     ${where.length ? 'where ' + where.join(' and ') : ''}
+     order by p.t desc limit 100`, params);
   if (!posts.length) return [];
   const cm = await q(
     `select c.post_id, c.text, u.id, u.name, u.picture
@@ -62,7 +71,7 @@ async function loadPosts(me, id) {
      where c.post_id = any($1) order by c.id`, [posts.map(p => p.id)]);
   return posts.map(p => ({
     id: p.id, text: p.text, t: Number(p.t),
-    author: { id: p.uid, name: p.name, picture: p.picture },
+    author: { id: p.uid, name: p.name, picture: p.picture, followed: p.followed },
     likes: p.likes, liked: p.liked, mine: p.uid === me.id,
     comments: cm.filter(c => c.post_id === p.id)
       .map(c => ({ author: { id: c.id, name: c.name, picture: c.picture }, text: c.text })),
@@ -108,14 +117,17 @@ app.post('/api/logout', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/posts', auth, wrap(async (req, res) => res.json(await loadPosts(req.user))));
+app.get('/api/posts', auth, wrap(async (req, res) => res.json(await loadPosts(req.user, {
+  following: req.query.feed === 'following',
+  search: clean(req.query.q, 50),
+}))));
 
 app.post('/api/posts', auth, wrap(async (req, res) => {
   const text = clean(req.body.text, 280);
   if (!text) return res.status(400).json({ error: 'المنشور فاضي' });
   const id = randomBytes(6).toString('hex');
   await q('insert into posts(id,uid,text,t) values($1,$2,$3,$4)', [id, req.user.id, text, Date.now()]);
-  res.json((await loadPosts(req.user, id))[0]);
+  res.json((await loadPosts(req.user, { id }))[0]);
 }));
 
 const exists = async (id) => (await q('select uid from posts where id=$1', [id]))[0];
@@ -124,7 +136,7 @@ app.post('/api/posts/:id/like', auth, wrap(async (req, res) => {
   if (!await exists(req.params.id)) return res.status(404).json({ error: 'المنشور غير موجود' });
   const del = await q('delete from likes where post_id=$1 and uid=$2 returning 1', [req.params.id, req.user.id]);
   if (!del.length) await q('insert into likes(post_id,uid) values($1,$2) on conflict do nothing', [req.params.id, req.user.id]);
-  res.json((await loadPosts(req.user, req.params.id))[0]);
+  res.json((await loadPosts(req.user, { id: req.params.id }))[0]);
 }));
 
 app.post('/api/posts/:id/comments', auth, wrap(async (req, res) => {
@@ -132,7 +144,7 @@ app.post('/api/posts/:id/comments', auth, wrap(async (req, res) => {
   const text = clean(req.body.text, 200);
   if (!text) return res.status(400).json({ error: 'التعليق فاضي' });
   await q('insert into comments(post_id,uid,text,t) values($1,$2,$3,$4)', [req.params.id, req.user.id, text, Date.now()]);
-  res.json((await loadPosts(req.user, req.params.id))[0]);
+  res.json((await loadPosts(req.user, { id: req.params.id }))[0]);
 }));
 
 app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
@@ -141,6 +153,32 @@ app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
   if (p.uid !== req.user.id) return res.status(403).json({ error: 'ما تقدر تحذف منشور غيرك' });
   await q('delete from posts where id=$1', [req.params.id]);
   res.json({ ok: true });
+}));
+
+app.put('/api/me', auth, wrap(async (req, res) => {
+  const bio = clean(req.body.bio, 160);
+  await q('update users set bio=$1 where id=$2', [bio, req.user.id]);
+  res.json({ bio });
+}));
+
+app.get('/api/users/:id', auth, wrap(async (req, res) => {
+  const [u] = await q(
+    `select id, name, picture, bio,
+       (select count(*)::int from follows where followee=users.id) as followers,
+       (select count(*)::int from follows where follower=users.id) as following,
+       exists(select 1 from follows where follower=$2 and followee=users.id) as followed
+     from users where id=$1`, [req.params.id, req.user.id]);
+  if (!u) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  res.json({ user: { ...u, bio: u.bio || '', mine: u.id === req.user.id }, posts: await loadPosts(req.user, { by: u.id }) });
+}));
+
+app.post('/api/users/:id/follow', auth, wrap(async (req, res) => {
+  if (req.params.id === req.user.id) return res.status(400).json({ error: 'ما تقدر تتابع نفسك' });
+  const [t] = await q('select id from users where id=$1', [req.params.id]);
+  if (!t) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const del = await q('delete from follows where follower=$1 and followee=$2 returning 1', [req.user.id, t.id]);
+  if (!del.length) await q('insert into follows(follower,followee) values($1,$2) on conflict do nothing', [req.user.id, t.id]);
+  res.json({ followed: !del.length });
 }));
 
 app.listen(PORT, () => console.log(`حمامة تعمل على المنفذ ${PORT}`));
