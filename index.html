@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>حمامة</title>
+<meta name="theme-color" content="#0E7C86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حمامة">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕊️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
@@ -72,6 +76,32 @@ aside h2{font-size:17px;margin:0 0 10px;font-weight:600}
 img.av{object-fit:cover}
 .me{display:flex;align-items:center;gap:8px;margin-inline-start:auto;font-size:14px}
 .me .av{width:32px;height:32px;font-size:14px}
+
+:root{--bg:#E8F1F5;--acc2:#14A3A0;--shadow:0 1px 2px rgba(18,32,51,.06),0 10px 28px rgba(18,32,51,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--acc2:#6AD7DE}}
+:root[data-theme="dark"]{--acc2:#6AD7DE}
+body{background:linear-gradient(180deg,var(--soft) 0,var(--bg) 260px) no-repeat,var(--bg)}
+header{background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.logo::before{content:"🕊️";margin-inline-end:6px;font-size:.8em}
+.card{border-radius:18px;border-color:transparent;box-shadow:var(--shadow)}
+.compose{border-top:3px solid var(--acc)}
+.compose:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+textarea:focus-visible{outline:none}
+.btn{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.btn.ghost{background:none}
+.av{box-shadow:0 0 0 2px var(--soft)}
+.txt{font-size:17px;line-height:1.85}
+.post{transition:transform .15s}.post:hover{transform:translateY(-1px)}
+.acts button{border-radius:999px;padding:6px 14px}
+.auth{background:radial-gradient(circle at 50% 0,var(--soft),var(--bg) 70%)}
+.box{padding:28px 22px}.box .logo{font-size:38px}.box h2{font-size:22px}
+.feat{list-style:none;padding:0;margin:16px 0 0;text-align:start;display:grid;gap:6px;font-size:15px;color:var(--mute)}
+.feat li::before{content:"✓";color:var(--acc);font-weight:700;margin-inline-end:8px}
+.empty{font-size:17px}
+.sk{height:96px;margin-bottom:12px;background:linear-gradient(90deg,var(--card),var(--soft),var(--card));background-size:200% 100%;animation:sh 1.3s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}.post{transition:none}}
+@media(max-width:480px){.me span{display:none}.wrap{padding:12px}}
 </style>
 </head>
 <body>
@@ -80,6 +110,7 @@ img.av{object-fit:cover}
 <div class="logo">حمامة</div>
 <h2>سجّل دخولك أو أنشئ حساباً</h2>
 <p class="cnt">ادخل بحساب غوغل، وإذا ما عندك حساب في حمامة ينشأ لك تلقائياً.</p>
+<ul class="feat"><li>انشر أفكارك بـ 280 حرف</li><li>أعجب وعلّق على منشورات الناس</li><li>دخولك محمي بحساب غوغل</li></ul>
 <div id="gbtn" style="display:flex;justify-content:center;margin-top:16px;min-height:44px"></div>
 <p class="demo" id="err" hidden></p>
 </div></div>
@@ -99,7 +130,7 @@ img.av{object-fit:cover}
 </div>
 </form>
 <p class="demo" id="msg" hidden style="margin:0 0 12px"></p>
-<div id="feed"></div>
+<div id="feed"><div class="card sk"></div><div class="card sk"></div></div>
 </section>
 </main>
 <script>
@@ -131,7 +162,7 @@ function render(){
 <div class="txt">${esc(p.text)}</div>
 <div class="acts"><button data-act="like" class="${p.liked?'liked':''}" aria-pressed="${p.liked}">${p.liked?'♥':'♡'} ${p.likes}</button><button data-act="cm">💬 ${p.comments.length}</button></div>
 ${open[p.id]?`<div class="cm">${p.comments.map(c=>`<p><b>${esc(c.author.name)}:</b> ${esc(c.text)}</p>`).join('')}<form data-act="send"><input maxlength="200" placeholder="اكتب تعليقاً" aria-label="تعليق"><button class="btn ghost">رد</button></form></div>`:''}
-</div></article>`).join(''):'<div class="card empty">ما فيه منشورات بعد. اكتب أول منشور!</div>'}
+</div></article>`).join(''):'<div class="card empty"><div style="font-size:44px">🕊️</div>ما فيه منشورات بعد. اكتب أول منشور!</div>'}
 
 const swap=n=>{posts=posts.map(p=>p.id===n.id?n:p);render()};
 const t=$('#t'),pub=$('#pub'),c=$('#c');
