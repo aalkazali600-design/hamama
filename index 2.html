@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حمامة</title>
+<meta name="theme-color" content="#0E7C86">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حمامة">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🕊️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#EAF1F6;--card:#fff;--ink:#122033;--mute:#5E6E80;--line:#D6E0E9;--acc:#0E7C86;--accink:#fff;--like:#D93A57;--soft:#E3F2F3;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1722;--card:#162231;--ink:#E8EEF4;--mute:#93A3B5;--line:#243447;--acc:#3CC2CC;--accink:#08222a;--like:#FF6B85;--soft:#16323a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1722;--card:#162231;--ink:#E8EEF4;--mute:#93A3B5;--line:#243447;--acc:#3CC2CC;--accink:#08222a;--like:#FF6B85;--soft:#16323a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Readex Pro",Tahoma,"Segoe UI",sans-serif;line-height:1.7;font-size:16px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:980px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.logo{font-family:"Reem Kufi",Tahoma,sans-serif;font-weight:700;font-size:28px;color:var(--acc);margin:0;white-space:nowrap}
+.search{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 16px}
+.icon{border:1px solid var(--line);background:none;border-radius:999px;width:40px;height:40px;font-size:18px}
+.wrap{max-width:980px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{order:2}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:18px}
+.compose{display:flex;gap:12px;margin-bottom:16px}
+.compose>div{flex:1;min-width:0}
+textarea{width:100%;border:0;background:none;resize:none;min-height:70px;outline:none;font-size:17px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.cnt{color:var(--mute);font-size:14px}.cnt.over{color:var(--like)}
+.btn{background:var(--acc);color:var(--accink);border:0;border-radius:999px;padding:8px 22px;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:none;color:var(--acc);border:1px solid var(--acc);padding:4px 14px;font-size:14px}
+.btn.ghost.on{background:var(--soft)}
+.post{display:flex;gap:12px;margin-bottom:12px}
+.post .body{flex:1;min-width:0}
+.meta{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.meta b{font-weight:600}.meta span{color:var(--mute);font-size:14px}
+.txt{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{color:var(--acc);background:none;border:0;padding:0;font-weight:500}
+.acts{display:flex;gap:6px}
+.acts button{background:none;border:0;color:var(--mute);padding:4px 10px;border-radius:999px;font-size:15px}
+.acts button:hover{background:var(--soft)}
+.acts .liked{color:var(--like);font-weight:600}
+.cm{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.cm p{margin:4px 0;font-size:15px}.cm p b{font-weight:600}
+.cm form{display:flex;gap:8px;margin-top:8px}
+.cm input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px}
+aside h2{font-size:17px;margin:0 0 10px;font-weight:600}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.who .av{width:36px;height:36px;font-size:15px}
+.who div{flex:1;min-width:0;line-height:1.4}.who small{color:var(--mute);display:block}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--soft);border-radius:999px;padding:2px 12px}
+.empty{text-align:center;color:var(--mute);padding:32px 12px}
+.filter{background:var(--soft);border-radius:10px;padding:8px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.filter button{background:none;border:0;color:var(--acc);font-weight:600}
+.auth{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
+.auth[hidden],#gf[hidden],.gbtn[hidden],#out[hidden]{display:none}
+.box{width:100%;max-width:400px;text-align:center}
+.box h2{font-size:20px;margin:8px 0 4px;font-weight:600}
+.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:999px;padding:10px;font-weight:500;margin-top:16px}
+.fld{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.demo{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--mute);margin:16px 0 0}
+#gf{margin-top:16px;text-align:start}#gf .btn{width:100%;padding:10px}
+#gf label{font-size:14px;color:var(--mute)}
+img.av{object-fit:cover}
+.me{display:flex;align-items:center;gap:8px;margin-inline-start:auto;font-size:14px}
+.me .av{width:32px;height:32px;font-size:14px}
+
+:root{--bg:#E8F1F5;--acc2:#14A3A0;--shadow:0 1px 2px rgba(18,32,51,.06),0 10px 28px rgba(18,32,51,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--acc2:#6AD7DE}}
+:root[data-theme="dark"]{--acc2:#6AD7DE}
+body{background:linear-gradient(180deg,var(--soft) 0,var(--bg) 260px) no-repeat,var(--bg)}
+header{background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.logo::before{content:"🕊️";margin-inline-end:6px;font-size:.8em}
+.card{border-radius:18px;border-color:transparent;box-shadow:var(--shadow)}
+.compose{border-top:3px solid var(--acc)}
+.compose:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+textarea:focus-visible{outline:none}
+.btn{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.btn.ghost{background:none}
+.av{box-shadow:0 0 0 2px var(--soft)}
+.txt{font-size:17px;line-height:1.85}
+.post{transition:transform .15s}.post:hover{transform:translateY(-1px)}
+.acts button{border-radius:999px;padding:6px 14px}
+.auth{background:radial-gradient(circle at 50% 0,var(--soft),var(--bg) 70%)}
+.box{padding:28px 22px}.box .logo{font-size:38px}.box h2{font-size:22px}
+.feat{list-style:none;padding:0;margin:16px 0 0;text-align:start;display:grid;gap:6px;font-size:15px;color:var(--mute)}
+.feat li::before{content:"✓";color:var(--acc);font-weight:700;margin-inline-end:8px}
+.empty{font-size:17px}
+.sk{height:96px;margin-bottom:12px;background:linear-gradient(90deg,var(--card),var(--soft),var(--card));background-size:200% 100%;animation:sh 1.3s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}.post{transition:none}}
+@media(max-width:480px){.me span{display:none}.wrap{padding:12px}}
+.compose[hidden],.tabs[hidden]{display:none}
+.tabs{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 16px}
+.tabs button.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.tabs input{flex:1;min-width:150px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px}
+.plain{background:none;border:0;padding:0;color:inherit;cursor:pointer;text-align:start}
+.nm{font-weight:600}
+.meta .btn.ghost{padding:0 12px;font-size:13px;line-height:1.7}
+.pf{text-align:center;margin-bottom:12px}
+.pf .av{width:76px;height:76px;font-size:30px;margin:6px auto}
+.pf .stats{display:flex;justify-content:center;gap:22px;color:var(--mute);margin-top:8px}
+.pf .stats b{color:var(--ink)}
+.pf form textarea{border:1px solid var(--line);border-radius:12px;padding:8px;min-height:70px;margin-top:8px}
+.icon{position:relative}
+.badge{position:absolute;top:-4px;inset-inline-end:-4px;background:var(--like);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 4px}
+.pimg{display:block;width:100%;max-height:480px;object-fit:cover;border-radius:14px;margin:4px 0 8px;background:var(--soft)}
+.pvw{position:relative;margin:6px 0}.pvw img{max-width:100%;max-height:220px;border-radius:12px}
+.pvw button{position:absolute;top:6px;inset-inline-start:6px;border:0;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;width:28px;height:28px}
+.nrow{display:flex;gap:10px;align-items:center;width:100%;padding:10px;border-radius:12px;margin-top:6px}
+.nrow.unread{background:var(--soft)}.nrow small{display:block;color:var(--mute)}
+.nrow .av{width:36px;height:36px;font-size:15px}
+</style>
+</head>
+<body>
+<div id="auth" class="auth" hidden>
+<div class="card box">
+<div class="logo">حمامة</div>
+<h2>سجّل دخولك أو أنشئ حساباً</h2>
+<p class="cnt">ادخل بحساب غوغل، وإذا ما عندك حساب في حمامة ينشأ لك تلقائياً.</p>
+<ul class="feat"><li>انشر أفكارك بـ 280 حرف</li><li>أعجب وعلّق على منشورات الناس</li><li>دخولك محمي بحساب غوغل</li></ul>
+<div id="gbtn" style="display:flex;justify-content:center;margin-top:16px;min-height:44px"></div>
+<p class="demo" id="err" hidden></p>
+</div></div>
+<header><div class="bar">
+<h1 class="logo" data-act="back" style="cursor:pointer">حمامة</h1>
+<div class="me" id="me" hidden></div>
+<button class="icon" id="bell" hidden aria-label="الإشعارات">🔔<span class="badge" id="bd" hidden></span></button>
+<button class="icon" id="theme" aria-label="تبديل الوضع الداكن">◐</button>
+<button class="icon" id="out" hidden style="width:auto;padding:0 14px;font-size:14px">خروج</button>
+</div></header>
+<main class="wrap" style="grid-template-columns:minmax(0,640px);justify-content:center">
+<section>
+<form class="card compose" id="f">
+<div id="meav"></div>
+<div>
+<textarea id="t" placeholder="شنو يدور في بالك؟" maxlength="400" aria-label="منشور جديد"></textarea>
+<div id="pv"></div><input type="file" id="file" accept="image/*" hidden>
+<div class="row"><span style="display:flex;gap:10px;align-items:center"><button type="button" class="icon" id="pick" aria-label="إضافة صورة">📷</button><span class="cnt" id="c">280</span></span><button class="btn" id="pub" disabled>انشر</button></div>
+</div>
+</form>
+<div class="tabs" id="tabs"><button class="on" data-tab="all">الكل</button><button data-tab="following">المتابَعون</button><input id="q" type="search" placeholder="ابحث أو اكتب #وسم" aria-label="بحث"></div>
+<div id="prof"></div>
+<p class="demo" id="msg" hidden style="margin:0 0 12px"></p>
+<div id="feed"><div class="card sk"></div><div class="card sk"></div></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const av=u=>/^https:\/\//.test(u.picture||'')
+ ?`<img class="av" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`
+ :`<div class="av" style="background:hsl(${[...u.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360} 50% 40%)" aria-hidden="true">${esc(u.name[0]||'؟')}</div>`;
+const fmt=x=>esc(x).replace(/#([^\s#.,،!؟?]+)/g,'<button class="tag" data-act="tag" data-v="$1">#$1</button>');
+function ago(t){const d=Math.max(1,Math.round((Date.now()-t)/60000));if(d<60)return'قبل '+d+' دقيقة';const h=Math.round(d/60);return h<24?'قبل '+h+' ساعة':'قبل '+Math.round(h/24)+' يوم'}
+function flash(t){const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(flash.id);flash.id=setTimeout(()=>m.hidden=true,3500)}
+async function api(p,o={}){
+ const r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json'},body:o.body&&JSON.stringify(o.body)});
+ const d=await r.json().catch(()=>({}));
+ if(r.status===401&&p!=='/auth/google'){showAuth();throw new Error(d.error||'سجّل دخولك')}
+ if(!r.ok)throw new Error(d.error||'صار خطأ، حاول مرة ثانية');
+ return d}
+let me=null,posts=[],open={},tab='all',q='',prof=null,pd=null,editBio=false,st,notif=false,one=null,ns=[],img=null;
+
+function showAuth(){me=null;$('#auth').hidden=false;$('#me').hidden=true;$('#out').hidden=true;$('#bell').hidden=true}
+async function enter(user){
+ me=user;$('#auth').hidden=true;$('#out').hidden=false;
+ $('#me').hidden=false;$('#me').innerHTML=av(user)+'<span>'+esc(user.name)+'</span>';
+ $('#meav').innerHTML=av(user);$('#bell').hidden=false;await load();pollBell()}
+async function load(){
+ try{
+  if(notif){ns=await api('/notifs');posts=[];pd=null;api('/notifs/read',{method:'POST'}).then(()=>setBadge(0)).catch(()=>{})}
+  else if(one){const p=await api('/posts/'+one);posts=[p];open[one]=true;pd=null}
+  else if(prof){const d=await api('/users/'+prof);pd=d.user;posts=d.posts}
+  else{pd=null;posts=await api('/posts?feed='+tab+'&q='+encodeURIComponent(q))}
+  render()}catch(e){flash(e.message)}}
+function syncTabs(){document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab))}
+
+function render(){
+ $('#f').hidden=$('#tabs').hidden=!!(prof||notif||one);
+ if(notif){$('#prof').innerHTML=notifHtml();$('#feed').innerHTML='';return}
+ $('#prof').innerHTML=one?'<button class="tag" data-act="back" style="margin-bottom:8px">→ رجوع</button>':prof&&pd?`<div class="card pf"><button class="tag" data-act="back" style="float:inline-start">→ رجوع</button>${av(pd)}<h2 style="margin:4px 0">${esc(pd.name)}</h2>
+<p class="cnt">${esc(pd.bio)||'ما كتب نبذة بعد'}</p>
+<div class="stats"><span><b>${pd.followers}</b> متابِع</span><span><b>${pd.following}</b> يتابع</span><span><b>${posts.length}</b> منشور</span></div>
+${pd.mine?(editBio?`<form id="bf"><textarea id="bt" maxlength="160" aria-label="النبذة">${esc(pd.bio)}</textarea><button class="btn" style="margin-top:8px">حفظ</button></form>`:'<button class="btn ghost" data-act="bio" style="margin-top:12px">تعديل النبذة</button>')
+ :`<button class="btn ghost ${pd.followed?'on':''}" data-act="fol" data-uid="${pd.id}" style="margin-top:12px">${pd.followed?'تتابعه':'تابع'}</button>`}</div>`:'';
+ const none=prof?'ما فيه منشورات بعد.':tab==='following'?'تابع أشخاص عشان تشوف منشوراتهم هنا 🕊️':q?'ما لقينا نتائج لبحثك.':'ما فيه منشورات بعد. اكتب أول منشور!';
+ $('#feed').innerHTML=posts.length?posts.map(p=>`<article class="card post" data-id="${p.id}"><button class="plain" data-act="prof" data-uid="${p.author.id}" aria-label="${esc(p.author.name)}">${av(p.author)}</button><div class="body">
+<div class="meta"><button class="plain nm" data-act="prof" data-uid="${p.author.id}">${esc(p.author.name)}</button><span>${ago(p.t)}</span>${p.mine?'<button class="tag" style="margin-inline-start:auto;color:var(--mute)" data-act="del">حذف</button>':`<button class="btn ghost ${p.author.followed?'on':''}" style="margin-inline-start:auto" data-act="fol" data-uid="${p.author.id}">${p.author.followed?'تتابعه':'تابع'}</button>`}</div>
+${p.text?`<div class="txt">${fmt(p.text)}</div>`:''}${p.image?`<img class="pimg" src="/api/images/${p.image}" alt="" loading="lazy">`:''}
+<div class="acts"><button data-act="like" class="${p.liked?'liked':''}" aria-pressed="${p.liked}">${p.liked?'♥':'♡'} ${p.likes}</button><button data-act="cm">💬 ${p.comments.length}</button></div>
+${open[p.id]?`<div class="cm">${p.comments.map(c=>`<p><b>${esc(c.author.name)}:</b> ${esc(c.text)}</p>`).join('')}<form data-act="send"><input maxlength="200" placeholder="اكتب تعليقاً" aria-label="تعليق"><button class="btn ghost">رد</button></form></div>`:''}
+</div></article>`).join(''):`<div class="card empty"><div style="font-size:44px">🕊️</div>${none}</div>`}
+
+const swap=n=>{posts=posts.map(p=>p.id===n.id?n:p);render()};
+const t=$('#t'),pub=$('#pub'),c=$('#c');
+function upd(){const r=280-t.value.length;c.textContent=r;c.classList.toggle('over',r<0);pub.disabled=(!t.value.trim()&&!img)||r<0}
+function showPv(){$('#pv').innerHTML=img?`<div class="pvw"><img src="${img.url}" alt=""><button type="button" data-act="rmimg" aria-label="إزالة الصورة">✕</button></div>`:''}
+t.addEventListener('input',upd);
+function shrink(f){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),cv=document.createElement('canvas');cv.width=Math.round(i.width*k);cv.height=Math.round(i.height*k);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);cv.toBlob(b=>b?res(b):rej(new Error('تعذر معالجة الصورة')),'image/jpeg',.8)};i.onerror=()=>rej(new Error('الملف مو صورة'));i.src=URL.createObjectURL(f)})}
+$('#pick').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ pub.disabled=true;
+ try{const blob=await shrink(f);const r=await fetch('/api/images',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+  if(r.status===401){showAuth();return}
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'تعذر رفع الصورة');
+  img={id:d.id,url:URL.createObjectURL(blob)};showPv()}
+ catch(er){flash(er.message)}finally{upd()}});
+$('#f').addEventListener('submit',async e=>{e.preventDefault();pub.disabled=true;
+ try{const p=await api('/posts',{method:'POST',body:{text:t.value,image:img&&img.id}});t.value='';img=null;showPv();upd();
+  if(tab==='all'&&!q){posts.unshift(p);render()}else{await load()}}
+ catch(er){flash(er.message);upd()}});
+$('#q').addEventListener('input',e=>{q=e.target.value.trim();prof=null;notif=false;one=null;clearTimeout(st);st=setTimeout(load,350)});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act],[data-tab]');if(!b)return;
+ try{
+  if(b.dataset.tab){tab=b.dataset.tab;prof=null;notif=false;one=null;syncTabs();return load()}
+  const a=b.dataset.act,card=b.closest('.post'),id=card&&card.dataset.id;
+  if(a==='prof'){prof=b.dataset.uid;notif=false;one=null;editBio=false;scrollTo(0,0);return load()}
+  if(a==='back'){prof=null;notif=false;one=null;return load()}
+  if(a==='one'){one=b.dataset.pid;notif=false;prof=null;scrollTo(0,0);return load()}
+  if(a==='rmimg'){img=null;showPv();return upd()}
+  if(a==='tag'){prof=null;notif=false;one=null;tab='all';q='#'+b.dataset.v;$('#q').value=q;syncTabs();scrollTo(0,0);return load()}
+  if(a==='fol'){const u=b.dataset.uid,d=await api(`/users/${u}/follow`,{method:'POST'});
+   posts.forEach(p=>{if(p.author.id===u)p.author.followed=d.followed});
+   if(pd&&pd.id===u){pd.followed=d.followed;pd.followers+=d.followed?1:-1}
+   return render()}
+  if(a==='bio'){editBio=true;return render()}
+  if(a==='like')swap(await api(`/posts/${id}/like`,{method:'POST'}));
+  else if(a==='cm'){open[id]=!open[id];render()}
+  else if(a==='del'){await api(`/posts/${id}`,{method:'DELETE'});posts=posts.filter(p=>p.id!==id);render()}
+ }catch(er){flash(er.message)}});
+document.addEventListener('submit',async e=>{
+ if(e.target.id==='bf'){e.preventDefault();
+  try{const d=await api('/me',{method:'PUT',body:{bio:$('#bt').value}});pd.bio=d.bio;editBio=false;render()}catch(er){flash(er.message)}return}
+ const f=e.target.closest('[data-act="send"]');if(!f)return;e.preventDefault();
+ const i=f.querySelector('input'),x=i.value.trim();if(!x)return;
+ try{swap(await api(`/posts/${f.closest('.post').dataset.id}/comments`,{method:'POST',body:{text:x}}))}catch(er){flash(er.message)}});
+$('#theme').addEventListener('click',()=>{const d=document.documentElement;d.dataset.theme=getComputedStyle(d).colorScheme==='dark'?'light':'dark'});
+$('#out').addEventListener('click',async()=>{
+ try{await api('/logout',{method:'POST'})}catch(_){}
+ try{google.accounts.id.disableAutoSelect()}catch(_){}
+ posts=[];prof=null;notif=false;one=null;render();showAuth()});
+
+function setBadge(n){const b=$('#bd');b.hidden=!n;b.textContent=n>9?'9+':n}
+async function pollBell(){if(!me||document.hidden)return;try{const d=await api('/notifs/count');setBadge(d.count)}catch(_){}}
+setInterval(pollBell,90000);document.addEventListener('visibilitychange',pollBell);
+$('#bell').addEventListener('click',()=>{notif=true;prof=null;one=null;scrollTo(0,0);load()});
+function notifHtml(){
+ const sn=n=>n.snippet?': «'+esc(n.snippet)+'»':'';
+ const tx=n=>n.type==='follow'?'بدأ يتابعك':n.type==='like'?'أعجب بمنشورك'+sn(n):'علّق على منشورك'+sn(n);
+ return `<div class="card"><button class="tag" data-act="back">→ رجوع</button><h2 style="margin:8px 0">الإشعارات</h2>${ns.length?ns.map(n=>`<button class="plain nrow ${n.read?'':'unread'}" data-act="${n.type==='follow'?'prof':'one'}" data-uid="${n.aid}" data-pid="${n.post_id||''}">${av({name:n.name,picture:n.picture})}<span><b>${esc(n.name)}</b> ${tx(n)}<small>${ago(n.t)}</small></span></button>`).join(''):'<p class="cnt">ما فيه إشعارات بعد.</p>'}</div>`}
+async function boot(){
+ const {clientId}=await (await fetch('/api/config')).json();
+ await new Promise(r=>{const i=setInterval(()=>{if(window.google&&google.accounts){clearInterval(i);r()}},100)});
+ google.accounts.id.initialize({client_id:clientId,callback:async r=>{
+  try{const d=await api('/auth/google',{method:'POST',body:{credential:r.credential}});$('#err').hidden=true;await enter(d.user)}
+  catch(er){$('#err').textContent=er.message;$('#err').hidden=false}}});
+ google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',text:'continue_with',shape:'pill',locale:'ar'});
+ try{const d=await api('/me');await enter(d.user)}catch(_){showAuth()}}
+boot();
+</script>
+</body>
+</html>
