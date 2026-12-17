@@ -47,7 +47,13 @@ alter table posts add column if not exists video text;
 create table if not exists uploads(id text primary key, uid text references users(id), created bigint not null);
 create table if not exists notifs(id serial primary key, uid text references users(id), actor text references users(id), type text not null, post_id text, t bigint not null, read boolean not null default false);
 `);
-await pool.query('delete from images where t<$1 and id not in (select image from posts where image is not null)', [Date.now() - 86400000]);
+await pool.query(`
+create table if not exists dms(id serial primary key, sender text references users(id), recipient text references users(id), body text not null, t bigint not null, read boolean not null default false);
+create index if not exists dms_sender on dms(sender);
+create index if not exists dms_recipient on dms(recipient);
+create table if not exists stories(id text primary key, uid text references users(id), image text, text text, bg text, t bigint not null);
+`);
+await pool.query('delete from images where t<$1 and id not in (select image from posts where image is not null union select image from stories where image is not null)', [Date.now() - 86400000]);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -157,7 +163,7 @@ app.post('/api/posts', auth, wrap(async (req, res) => {
   const text = clean(req.body.text, 280);
   let image = null;
   if (req.body.image) {
-    const [im] = await q('select id from images where id=$1 and uid=$2 and id not in (select image from posts where image is not null)', [String(req.body.image), req.user.id]);
+    const [im] = await q('select id from images where id=$1 and uid=$2 and id not in (select image from posts where image is not null union select image from stories where image is not null)', [String(req.body.image), req.user.id]);
     if (!im) return res.status(400).json({ error: 'الصورة غير موجودة' });
     image = im.id;
   }
@@ -301,5 +307,94 @@ app.post('/api/reels/sign', auth, wrap(async (req, res) => {
   const p = { public_id: id, timestamp: Math.floor(Date.now() / 1000) };
   res.json({ cloud: CLOUD, apiKey: CKEY, publicId: id, timestamp: p.timestamp, signature: csign(p) });
 }));
+
+// ===== الرسائل الخاصة =====
+const peerOf = async id => (await q('select id, name, picture from users where id=$1', [id]))[0];
+
+app.get('/api/dm', auth, wrap(async (req, res) => {
+  const rows = await q(
+    `with m as (select *, case when sender=$1 then recipient else sender end as other from dms where sender=$1 or recipient=$1)
+     select distinct on (m.other) m.other as id, u.name, u.picture, m.body, m.t, (m.sender=$1) as mine,
+       (select count(*)::int from dms d where d.sender=m.other and d.recipient=$1 and not d.read) as unread
+     from m join users u on u.id=m.other order by m.other, m.t desc`, [req.user.id]);
+  res.json(rows.map(r => ({ ...r, t: Number(r.t) })).sort((a, b) => b.t - a.t));
+}));
+
+app.get('/api/dmcount', auth, wrap(async (req, res) => {
+  const [r] = await q('select count(*)::int as n from dms where recipient=$1 and not read', [req.user.id]);
+  res.json({ count: r.n });
+}));
+
+app.get('/api/dm/:uid', auth, wrap(async (req, res) => {
+  const peer = await peerOf(req.params.uid);
+  if (!peer) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const after = Number(req.query.after) || 0;
+  const rows = await q(
+    `select id, sender, body, t from dms
+     where ((sender=$1 and recipient=$2) or (sender=$2 and recipient=$1)) and id>$3
+     order by id desc limit 100`, [req.user.id, peer.id, after]);
+  await q('update dms set read=true where sender=$1 and recipient=$2 and not read', [peer.id, req.user.id]);
+  res.json({ peer, messages: rows.reverse().map(m => ({ id: m.id, body: m.body, t: Number(m.t), mine: m.sender === req.user.id })) });
+}));
+
+app.post('/api/dm/:uid', auth, wrap(async (req, res) => {
+  if (req.params.uid === req.user.id) return res.status(400).json({ error: 'ما تقدر تراسل نفسك' });
+  const peer = await peerOf(req.params.uid);
+  if (!peer) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const body = clean(req.body.body, 500);
+  if (!body) return res.status(400).json({ error: 'الرسالة فاضية' });
+  const [{ n }] = await q('select count(*)::int as n from dms where sender=$1 and t>$2', [req.user.id, Date.now() - 60000]);
+  if (n >= 20) return res.status(429).json({ error: 'رسائل كثيرة بسرعة، انتظر شوي' });
+  const [m] = await q('insert into dms(sender,recipient,body,t) values($1,$2,$3,$4) returning id, t', [req.user.id, peer.id, body, Date.now()]);
+  res.json({ id: m.id, body, t: Number(m.t), mine: true });
+}));
+
+// ===== القصص (تختفي بعد 24 ساعة) =====
+const DAYMS = 86400000;
+
+app.get('/api/stories', auth, wrap(async (req, res) => {
+  const rows = await q(
+    `select s.id, s.uid, s.image, s.text, s.bg, s.t, u.name, u.picture
+     from stories s join users u on u.id=s.uid
+     where s.t>$2 and (s.uid=$1 or s.uid in (select followee from follows where follower=$1))
+     order by s.t asc`, [req.user.id, Date.now() - DAYMS]);
+  const g = new Map();
+  for (const r of rows) {
+    if (!g.has(r.uid)) g.set(r.uid, { user: { id: r.uid, name: r.name, picture: r.picture, mine: r.uid === req.user.id }, stories: [] });
+    g.get(r.uid).stories.push({ id: r.id, image: r.image, text: r.text, bg: r.bg, t: Number(r.t) });
+  }
+  res.json([...g.values()].sort((a, b) => (b.user.mine - a.user.mine) || (b.stories.at(-1).t - a.stories.at(-1).t)));
+}));
+
+app.post('/api/stories', auth, wrap(async (req, res) => {
+  const text = clean(req.body.text, 200);
+  let image = null;
+  if (req.body.image) {
+    const [im] = await q('select id from images where id=$1 and uid=$2 and id not in (select image from posts where image is not null union select image from stories where image is not null)', [String(req.body.image), req.user.id]);
+    if (!im) return res.status(400).json({ error: 'الصورة غير صالحة' });
+    image = im.id;
+  }
+  if (!text && !image) return res.status(400).json({ error: 'القصة فاضية' });
+  const bg = /^#[0-9a-fA-F]{6}$/.test(req.body.bg || '') ? req.body.bg : '#0E7C86';
+  const [{ n }] = await q('select count(*)::int as n from stories where uid=$1 and t>$2', [req.user.id, Date.now() - DAYMS]);
+  if (n >= 20) return res.status(429).json({ error: 'وصلت الحد اليومي للقصص' });
+  const id = randomBytes(6).toString('hex');
+  await q('insert into stories(id,uid,image,text,bg,t) values($1,$2,$3,$4,$5,$6)', [id, req.user.id, image, text, bg, Date.now()]);
+  res.json({ id });
+}));
+
+app.delete('/api/stories/:id', auth, wrap(async (req, res) => {
+  const [d] = await q('delete from stories where id=$1 and uid=$2 returning image', [req.params.id, req.user.id]);
+  if (!d) return res.status(404).json({ error: 'القصة غير موجودة' });
+  if (d.image) await q('delete from images where id=$1', [d.image]);
+  res.json({ ok: true });
+}));
+
+async function sweep() {
+  const old = await q('delete from stories where t<$1 returning image', [Date.now() - DAYMS]);
+  for (const o of old) if (o.image) await q('delete from images where id=$1', [o.image]);
+}
+sweep().catch(console.error);
+setInterval(() => sweep().catch(console.error), 3600000);
 
 app.listen(PORT, () => console.log(`حمامة تعمل على المنفذ ${PORT}`));
