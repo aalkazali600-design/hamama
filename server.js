@@ -1,7 +1,7 @@
 import express from 'express';
 import pg from 'pg';
 import { OAuth2Client } from 'google-auth-library';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 
 const { GOOGLE_CLIENT_ID, DATABASE_URL, PORT = 3000, NODE_ENV } = process.env;
 if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
@@ -10,6 +10,26 @@ if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
 }
 
 const google = new OAuth2Client(GOOGLE_CLIENT_ID);
+
+// الريلز: تخزين الفيديو في Cloudinary (اختياري، يشتغل إذا انضافت المتغيرات الثلاثة)
+const { CLOUDINARY_CLOUD_NAME: CLOUD, CLOUDINARY_API_KEY: CKEY, CLOUDINARY_API_SECRET: CSECRET } = process.env;
+const cloudOn = !!(CLOUD && CKEY && CSECRET);
+const csign = p => createHash('sha1')
+  .update(Object.keys(p).sort().map(k => `${k}=${p[k]}`).join('&') + CSECRET).digest('hex');
+async function cloudInfo(id) {
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/resources/video/upload/${id}`, {
+    headers: { Authorization: 'Basic ' + Buffer.from(`${CKEY}:${CSECRET}`).toString('base64') },
+  });
+  return r.ok ? r.json() : null;
+}
+async function cloudDestroy(id) {
+  try {
+    const p = { public_id: id, timestamp: Math.floor(Date.now() / 1000) };
+    await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/video/destroy`, {
+      method: 'POST', body: new URLSearchParams({ ...p, api_key: CKEY, signature: csign(p) }),
+    });
+  } catch (e) { console.error(e); }
+}
 const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: true, max: 5 });
 const q = (text, params) => pool.query(text, params).then(r => r.rows);
 
@@ -23,6 +43,8 @@ alter table users add column if not exists bio text default '';
 create table if not exists follows(follower text references users(id), followee text references users(id), primary key(follower, followee));
 create table if not exists images(id text primary key, uid text references users(id), data bytea not null, t bigint not null);
 alter table posts add column if not exists image text;
+alter table posts add column if not exists video text;
+create table if not exists uploads(id text primary key, uid text references users(id), created bigint not null);
 create table if not exists notifs(id serial primary key, uid text references users(id), actor text references users(id), type text not null, post_id text, t bigint not null, read boolean not null default false);
 `);
 await pool.query('delete from images where t<$1 and id not in (select image from posts where image is not null)', [Date.now() - 86400000]);
@@ -31,6 +53,8 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
 app.get('/', (_, res) => res.sendFile('index.html', { root: process.cwd() }));
+app.get('/icon.png', (_, res) => res.sendFile('icon.png', { root: process.cwd() }));
+app.get('/manifest.webmanifest', (_, res) => res.type('application/manifest+json').sendFile('manifest.webmanifest', { root: process.cwd() }));
 
 const DAY = 86400000;
 const getCookie = (req, k) =>
@@ -53,15 +77,17 @@ const auth = wrap(async (req, res, next) => {
 
 const pub = u => ({ id: u.id, name: u.name, picture: u.picture });
 
-async function loadPosts(me, { id, by, following, search } = {}) {
+async function loadPosts(me, { id, by, following, search, reels } = {}) {
   const params = [me.id], where = [];
   const add = (sql, v) => { params.push(v); where.push(sql.replace('?', '$' + params.length)); };
   if (id) add('p.id=?', id);
   if (by) add('p.uid=?', by);
+  if (reels) where.push('p.video is not null');
+  else if (!id && !by) where.push('p.video is null');
   if (following) where.push('(p.uid in (select followee from follows where follower=$1) or p.uid=$1)');
   if (search) add('p.text ilike ?', '%' + search.replace(/[%_\\]/g, '\\$&') + '%');
   const posts = await q(
-    `select p.id, p.text, p.t, p.uid, p.image, u.name, u.picture,
+    `select p.id, p.text, p.t, p.uid, p.image, p.video, u.name, u.picture,
        (select count(*)::int from likes l where l.post_id=p.id) as likes,
        exists(select 1 from likes l where l.post_id=p.id and l.uid=$1) as liked,
        exists(select 1 from follows f where f.follower=$1 and f.followee=p.uid) as followed
@@ -74,7 +100,7 @@ async function loadPosts(me, { id, by, following, search } = {}) {
      from comments c join users u on u.id=c.uid
      where c.post_id = any($1) order by c.id`, [posts.map(p => p.id)]);
   return posts.map(p => ({
-    id: p.id, text: p.text, t: Number(p.t), image: p.image,
+    id: p.id, text: p.text, t: Number(p.t), image: p.image, video: p.video,
     author: { id: p.uid, name: p.name, picture: p.picture, followed: p.followed },
     likes: p.likes, liked: p.liked, mine: p.uid === me.id,
     comments: cm.filter(c => c.post_id === p.id)
@@ -82,7 +108,7 @@ async function loadPosts(me, { id, by, following, search } = {}) {
   }));
 }
 
-app.get('/api/config', (_, res) => res.json({ clientId: GOOGLE_CLIENT_ID }));
+app.get('/api/config', (_, res) => res.json({ clientId: GOOGLE_CLIENT_ID, cloud: cloudOn ? CLOUD : '' }));
 
 // تسجيل الدخول / إنشاء الحساب: نتحقق من توكن غوغل على الخادم
 app.post('/api/auth/google', wrap(async (req, res) => {
@@ -123,6 +149,7 @@ app.post('/api/logout', wrap(async (req, res) => {
 
 app.get('/api/posts', auth, wrap(async (req, res) => res.json(await loadPosts(req.user, {
   following: req.query.feed === 'following',
+  reels: req.query.feed === 'reels',
   search: clean(req.query.q, 50),
 }))));
 
@@ -134,13 +161,24 @@ app.post('/api/posts', auth, wrap(async (req, res) => {
     if (!im) return res.status(400).json({ error: 'الصورة غير موجودة' });
     image = im.id;
   }
-  if (!text && !image) return res.status(400).json({ error: 'المنشور فاضي' });
+  let video = null;
+  if (req.body.video) {
+    if (!cloudOn) return res.status(503).json({ error: 'الريلز غير مفعّلة بعد' });
+    const vid = String(req.body.video);
+    const [u] = await q('select id from uploads where id=$1 and uid=$2 and id not in (select video from posts where video is not null)', [vid, req.user.id]);
+    if (!u) return res.status(400).json({ error: 'الفيديو غير صالح' });
+    const info = await cloudInfo(vid);
+    if (!info) return res.status(400).json({ error: 'الفيديو ما وصل، حاول مرة ثانية' });
+    if (info.duration && info.duration > 65) { await cloudDestroy(vid); return res.status(400).json({ error: 'الريل لازم يكون أقل من 60 ثانية' }); }
+    video = vid;
+  }
+  if (!text && !image && !video) return res.status(400).json({ error: 'المنشور فاضي' });
   const id = randomBytes(6).toString('hex');
-  await q('insert into posts(id,uid,text,t,image) values($1,$2,$3,$4,$5)', [id, req.user.id, text, Date.now(), image]);
+  await q('insert into posts(id,uid,text,t,image,video) values($1,$2,$3,$4,$5,$6)', [id, req.user.id, text, Date.now(), image, video]);
   res.json((await loadPosts(req.user, { id }))[0]);
 }));
 
-const exists = async (id) => (await q('select uid, image from posts where id=$1', [id]))[0];
+const exists = async (id) => (await q('select uid, image, video from posts where id=$1', [id]))[0];
 
 async function notify(uid, actor, type, postId) {
   if (uid === actor) return;
@@ -179,6 +217,7 @@ app.delete('/api/posts/:id', auth, wrap(async (req, res) => {
   if (p.uid !== req.user.id) return res.status(403).json({ error: 'ما تقدر تحذف منشور غيرك' });
   await q('delete from posts where id=$1', [req.params.id]);
   if (p.image) await q('delete from images where id=$1', [p.image]);
+  if (p.video) await cloudDestroy(p.video);
   res.json({ ok: true });
 }));
 
@@ -251,6 +290,16 @@ app.get('/api/notifs', auth, wrap(async (req, res) => {
 app.post('/api/notifs/read', auth, wrap(async (req, res) => {
   await q('update notifs set read=true where uid=$1 and not read', [req.user.id]);
   res.json({ ok: true });
+}));
+
+app.post('/api/reels/sign', auth, wrap(async (req, res) => {
+  if (!cloudOn) return res.status(503).json({ error: 'الريلز غير مفعّلة بعد' });
+  const [{ n }] = await q('select count(*)::int as n from uploads where uid=$1 and created>$2', [req.user.id, Date.now() - 3600000]);
+  if (n >= 6) return res.status(429).json({ error: 'رفعت ريلز كثيرة، حاول بعد شوي' });
+  const id = 'hamama_reels/' + randomBytes(8).toString('hex');
+  await q('insert into uploads(id,uid,created) values($1,$2,$3)', [id, req.user.id, Date.now()]);
+  const p = { public_id: id, timestamp: Math.floor(Date.now() / 1000) };
+  res.json({ cloud: CLOUD, apiKey: CKEY, publicId: id, timestamp: p.timestamp, signature: csign(p) });
 }));
 
 app.listen(PORT, () => console.log(`حمامة تعمل على المنفذ ${PORT}`));
