@@ -515,9 +515,17 @@ app.post('/api/admin/reports/:id', auth, isAdmin, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+app.get('/api/admin/banned', auth, isAdmin, wrap(async (req, res) =>
+  res.json(await q('select id, name, email from users where banned order by name'))));
+
+app.post('/api/admin/users/:id/unban', auth, isAdmin, wrap(async (req, res) => {
+  await q('update users set banned=false where id=$1', [req.params.id]);
+  res.json({ ok: true });
+}));
+
 const ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>البلاغات – حمامة</title>
 <style>body{font-family:system-ui,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.8}.c{border:1px solid #8884;border-radius:12px;padding:12px;margin:10px 0}button{margin:4px;padding:6px 14px;border-radius:99px;border:1px solid #8886;background:none;color:inherit;font:inherit}</style></head>
-<body><h1>البلاغات</h1><div id="l">جاري التحميل…</div><script>
+<body><h1>البلاغات</h1><div id="l">جاري التحميل…</div><h1 style="margin-top:32px">الحسابات المحظورة</h1><div id="b"></div><script>
 const l=document.getElementById('l');
 async function load(){
  const r=await fetch('/api/admin/reports');
@@ -528,10 +536,21 @@ async function load(){
   const h=document.createElement('p');
   h.textContent=(x.kind==='post'?'منشور من '+x.author+': '+(x.text||'(وسائط)')+(x.media?' [فيه صورة أو فيديو]':''):'مستخدم: '+x.userName)+' — السبب: '+x.reason+' — المبلّغ: '+x.reporter;
   c.appendChild(h);
-  const add=(t,a)=>{const b=document.createElement('button');b.textContent=t;b.onclick=async()=>{await fetch('/api/admin/reports/'+x.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a})});load()};c.appendChild(b)};
+  const add=(t,a)=>{const b=document.createElement('button');b.textContent=t;b.onclick=async()=>{await fetch('/api/admin/reports/'+x.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a})});load();loadBanned()};c.appendChild(b)};
   if(x.kind==='post')add('حذف المنشور','delete');
   add('حظر الحساب','ban');add('تجاهل البلاغ','dismiss');l.appendChild(c)})}
-load();
+async function loadBanned(){
+ const b=document.getElementById('b');
+ const r=await fetch('/api/admin/banned');
+ if(!r.ok){b.textContent='';return}
+ const d=await r.json();b.textContent='';
+ if(!d.length){b.textContent='ما فيه حسابات محظورة.';return}
+ d.forEach(u=>{const c=document.createElement('div');c.className='c';
+  const p=document.createElement('p');p.textContent=u.name+' ('+u.email+')';c.appendChild(p);
+  const k=document.createElement('button');k.textContent='إلغاء الحظر';
+  k.onclick=async()=>{await fetch('/api/admin/users/'+u.id+'/unban',{method:'POST'});load();loadBanned()};
+  c.appendChild(k);b.appendChild(c)})}
+load();loadBanned();
 </script></body></html>`;
 app.get('/admin', (_, res) => res.type('html').send(ADMIN_HTML));
 
