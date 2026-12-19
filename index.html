@@ -187,6 +187,7 @@ textarea:focus-visible{outline:none}
 .bub.ot{align-self:flex-end;background:var(--soft);border-end-end-radius:4px}
 #dmf{display:flex;gap:8px;margin-top:8px}#dmf input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px}
 .dmu{background:var(--like);color:#fff;border-radius:999px;font-size:11px;padding:0 7px;margin-inline-start:6px}
+.rsn{display:grid;gap:8px}
 </style>
 </head>
 <body>
@@ -199,6 +200,7 @@ textarea:focus-visible{outline:none}
 <ul class="feat"><li>انشر أفكارك بـ 280 حرف</li><li>أعجب وعلّق على منشورات الناس</li><li>دخولك محمي بحساب غوغل</li></ul>
 <div id="gbtn" style="display:flex;justify-content:center;margin-top:16px;min-height:44px"></div>
 <p class="demo" id="err" hidden></p>
+<p class="cnt" style="font-size:13px;margin:14px 0 0">بالدخول أنت توافق على <a href="/terms" target="_blank">الشروط</a> و<a href="/privacy" target="_blank">سياسة الخصوصية</a>.</p>
 </div></div>
 <header><div class="bar">
 <h1 class="logo" data-act="back" style="cursor:pointer">حمامة</h1>
@@ -261,7 +263,7 @@ const vsrc=id=>`<source src="https://res.cloudinary.com/${cloud}/video/upload/f_
 const vposter=id=>`https://res.cloudinary.com/${cloud}/video/upload/so_0,f_jpg,w_540,c_limit/${id}.jpg`;
 function reelHtml(p){return `<section class="reel" data-id="${p.id}"><video playsinline loop ${muted?'muted':''} preload="metadata" poster="${vposter(p.video)}">${vsrc(p.video)}</video>
 <div class="rl-ov"><div class="rl-info"><button class="plain rl-au" data-act="prof" data-uid="${p.author.id}">${av(p.author)}<b>${esc(p.author.name)}</b></button>${p.mine?'':`<button class="btn ghost ${p.author.followed?'on':''}" data-act="fol" data-uid="${p.author.id}">${p.author.followed?'تتابعه':'تابع'}</button>`}${p.text?`<p>${fmt(p.text)}</p>`:''}</div>
-<div class="rl-side"><button data-act="like" class="${p.liked?'liked':''}" aria-label="إعجاب">${p.liked?'♥':'♡'}<small>${p.likes}</small></button><button data-act="rcm" aria-label="تعليقات">💬<small>${p.comments.length}</small></button><button data-act="mute" aria-label="الصوت">${muted?'🔇':'🔊'}</button>${p.mine?'<button data-act="del" aria-label="حذف">🗑</button>':''}</div></div></section>`}
+<div class="rl-side"><button data-act="like" class="${p.liked?'liked':''}" aria-label="إعجاب">${p.liked?'♥':'♡'}<small>${p.likes}</small></button><button data-act="rcm" aria-label="تعليقات">💬<small>${p.comments.length}</small></button><button data-act="mute" aria-label="الصوت">${muted?'🔇':'🔊'}</button>${p.mine?'<button data-act="del" aria-label="حذف">🗑</button>':`<button data-act="rep" data-kind="post" data-id="${p.id}" aria-label="تبليغ">⚑</button>`}</div></div></section>`}
 function renderReels(){
  $('#feed').innerHTML=`<div class="rl" id="rl">${posts.length?posts.map(reelHtml).join(''):'<div class="reel"><div class="rl-empty">🎬<p>ما فيه ريلز بعد.<br>كن أول من ينشر!</p></div></div>'}</div>${cloud?'<button class="rl-add" data-act="rnew" aria-label="ريل جديد">＋</button>':''}`;
  if(io)io.disconnect();const root=$('#rl');
@@ -336,6 +338,12 @@ $('#sfile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'تعذر رفع الصورة');
   sp={id:d.id,url:URL.createObjectURL(blob)};paintStp()}
  catch(er){const x=$('#ste');if(x){x.textContent=er.message;x.hidden=false}}});
+
+let rpt=null;
+function openReport(kind,id){rpt={kind,id};const s=$('#sheet');s.hidden=false;
+ s.innerHTML=`<div class="sh-box"><div class="sh-h"><b>تبليغ</b><button class="plain" data-act="shx" aria-label="إغلاق">✕</button></div><p class="cnt">شنو المشكلة؟</p><div class="rsn">${['محتوى مسيء أو كراهية','تحرش أو تهديد','محتوى جنسي','عنف أو إيذاء','سبام أو احتيال','انتحال شخصية','أخرى'].map(r=>`<button class="btn ghost" data-act="repgo" data-r="${r}">${r}</button>`).join('')}</div></div>`}
+function openDel(){const s=$('#sheet');s.hidden=false;
+ s.innerHTML=`<div class="sh-box"><div class="sh-h"><b>حذف الحساب</b><button class="plain" data-act="shx" aria-label="إغلاق">✕</button></div><p class="cnt">راح تنحذف كل بياناتك: منشوراتك وريلاتك وقصصك ورسائلك ومتابعاتك، وما يمكن استرجاعها.</p><form id="daf" style="display:flex;flex-direction:column;gap:10px"><input id="dai" placeholder="اكتب كلمة: حذف" aria-label="تأكيد" autocomplete="off" style="border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px"><p class="demo" id="dae" hidden></p><button class="btn" style="background:var(--like)">احذف حسابي نهائياً</button></form></div>`}
 function syncTabs(){document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab))}
 
 function render(){
@@ -346,13 +354,13 @@ function render(){
  $('#prof').innerHTML=one?'<button class="tag" data-act="back" style="margin-bottom:8px">→ رجوع</button>':prof&&pd?`<div class="card pf"><button class="tag" data-act="back" style="float:inline-start">→ رجوع</button>${av(pd)}<h2 style="margin:4px 0">${esc(pd.name)}</h2>
 <p class="cnt">${esc(pd.bio)||'ما كتب نبذة بعد'}</p>
 <div class="stats"><span><b>${pd.followers}</b> متابِع</span><span><b>${pd.following}</b> يتابع</span><span><b>${posts.length}</b> منشور</span></div>
-${pd.mine?(editBio?`<form id="bf"><textarea id="bt" maxlength="160" aria-label="النبذة">${esc(pd.bio)}</textarea><button class="btn" style="margin-top:8px">حفظ</button></form>`:'<button class="btn ghost" data-act="bio" style="margin-top:12px">تعديل النبذة</button>')
- :`<button class="btn ghost ${pd.followed?'on':''}" data-act="fol" data-uid="${pd.id}" style="margin-top:12px">${pd.followed?'تتابعه':'تابع'}</button> <button class="btn ghost" data-act="dmo" data-uid="${pd.id}" style="margin-top:12px">✉️ رسالة</button>`}</div>`:'';
+${pd.mine?(editBio?`<form id="bf"><textarea id="bt" maxlength="160" aria-label="النبذة">${esc(pd.bio)}</textarea><button class="btn" style="margin-top:8px">حفظ</button></form>`:'<button class="btn ghost" data-act="bio" style="margin-top:12px">تعديل النبذة</button> <button class="btn ghost" data-act="delacc" style="margin-top:12px">حذف حسابي</button> <a class="tag" href="/privacy" target="_blank">الخصوصية</a> · <a class="tag" href="/terms" target="_blank">الشروط</a>')
+ :`<button class="btn ghost ${pd.followed?'on':''}" data-act="fol" data-uid="${pd.id}" style="margin-top:12px">${pd.followed?'تتابعه':'تابع'}</button> <button class="btn ghost" data-act="dmo" data-uid="${pd.id}" style="margin-top:12px">✉️ رسالة</button> <button class="btn ghost" data-act="blk" data-uid="${pd.id}" style="margin-top:12px">${pd.blocked?'إلغاء الحظر':'🚫 حظر'}</button> <button class="btn ghost" data-act="rep" data-kind="user" data-id="${pd.id}" style="margin-top:12px">⚑ تبليغ</button>`}</div>`:'';
  const none=prof?'ما فيه منشورات بعد.':tab==='following'?'تابع أشخاص عشان تشوف منشوراتهم هنا 🕊️':q?'ما لقينا نتائج لبحثك.':'ما فيه منشورات بعد. اكتب أول منشور!';
  $('#feed').innerHTML=posts.length?posts.map(p=>`<article class="card post" data-id="${p.id}"><button class="plain" data-act="prof" data-uid="${p.author.id}" aria-label="${esc(p.author.name)}">${av(p.author)}</button><div class="body">
 <div class="meta"><button class="plain nm" data-act="prof" data-uid="${p.author.id}">${esc(p.author.name)}</button><span>${ago(p.t)}</span>${p.mine?'<button class="tag" style="margin-inline-start:auto;color:var(--mute)" data-act="del">حذف</button>':`<button class="btn ghost ${p.author.followed?'on':''}" style="margin-inline-start:auto" data-act="fol" data-uid="${p.author.id}">${p.author.followed?'تتابعه':'تابع'}</button>`}</div>
 ${p.text?`<div class="txt">${fmt(p.text)}</div>`:''}${p.image?`<img class="pimg" src="/api/images/${p.image}" alt="" loading="lazy">`:''}${p.video?`<video class="pimg" controls playsinline preload="none" poster="${vposter(p.video)}">${vsrc(p.video)}</video>`:''}
-<div class="acts"><button data-act="like" class="${p.liked?'liked':''}" aria-pressed="${p.liked}">${p.liked?'♥':'♡'} ${p.likes}</button><button data-act="cm">💬 ${p.comments.length}</button></div>
+<div class="acts"><button data-act="like" class="${p.liked?'liked':''}" aria-pressed="${p.liked}">${p.liked?'♥':'♡'} ${p.likes}</button><button data-act="cm">💬 ${p.comments.length}</button>${p.mine?'':`<button data-act="rep" data-kind="post" data-id="${p.id}" aria-label="تبليغ">⚑</button>`}</div>
 ${open[p.id]?`<div class="cm">${p.comments.map(c=>`<p><b>${esc(c.author.name)}:</b> ${esc(c.text)}</p>`).join('')}<form data-act="send"><input maxlength="200" placeholder="اكتب تعليقاً" aria-label="تعليق"><button class="btn ghost">رد</button></form></div>`:''}
 </div></article>`).join(''):`<div class="card empty"><div style="font-size:44px">🕊️</div>${none}</div>`}
 
@@ -402,6 +410,10 @@ document.addEventListener('click',async e=>{
   if(a==='svn'){return svStep(1)}
   if(a==='svp'){return svStep(-1)}
   if(a==='svd'){const s=stories[svs.g].stories[svs.s];await api('/stories/'+s.id,{method:'DELETE'});stories=await api('/stories');return closeStory()}
+  if(a==='rep'){openReport(b.dataset.kind,b.dataset.id);return}
+  if(a==='repgo'){await api('/report',{method:'POST',body:{kind:rpt.kind,target:rpt.id,reason:b.dataset.r}});$('#sheet').hidden=true;flash('وصلنا بلاغك، شكراً 🙏');return}
+  if(a==='blk'){const d=await api(`/users/${b.dataset.uid}/block`,{method:'POST'});flash(d.blocked?'تم الحظر':'انلغى الحظر');prof=null;return load()}
+  if(a==='delacc'){openDel();return}
   if(a==='shx'){$('#sheet').hidden=true;return}
   if(a==='rnew'){$('#vfile').click();return}
   if(a==='rcm'){openSheet(id);return}
@@ -413,6 +425,11 @@ document.addEventListener('click',async e=>{
   else if(a==='del'){await api(`/posts/${id}`,{method:'DELETE'});posts=posts.filter(p=>p.id!==id);render()}
  }catch(er){flash(er.message)}});
 document.addEventListener('submit',async e=>{
+ if(e.target.id==='daf'){e.preventDefault();const x=$('#dae');
+  if($('#dai').value.trim()!=='حذف'){x.textContent='اكتب كلمة «حذف» للتأكيد';x.hidden=false;return}
+  try{await api('/me',{method:'DELETE'});$('#sheet').hidden=true;try{google.accounts.id.disableAutoSelect()}catch(_){}
+   posts=[];prof=null;notif=false;one=null;dm=null;stories=[];render();showAuth()}
+  catch(er){x.textContent=er.message;x.hidden=false}return}
  if(e.target.id==='dmf'){e.preventDefault();const i=$('#dmi'),x=i.value.trim();if(!x)return;i.value='';
   try{const m=await api('/dm/'+dm,{method:'POST',body:{body:x}});dt.push(m);dmLast=m.id;paintThread()}catch(er){flash(er.message);i.value=x}return}
  if(e.target.id==='stf'){e.preventDefault();const b=$('#stb');b.disabled=true;

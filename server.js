@@ -4,6 +4,8 @@ import { OAuth2Client } from 'google-auth-library';
 import { randomBytes, createHash } from 'node:crypto';
 
 const { GOOGLE_CLIENT_ID, DATABASE_URL, PORT = 3000, NODE_ENV } = process.env;
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'aalkazali600@gmail.com';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || SUPPORT_EMAIL).toLowerCase();
 if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
   console.error('لازم تضيف GOOGLE_CLIENT_ID و DATABASE_URL في متغيرات البيئة');
   process.exit(1);
@@ -53,11 +55,27 @@ create index if not exists dms_sender on dms(sender);
 create index if not exists dms_recipient on dms(recipient);
 create table if not exists stories(id text primary key, uid text references users(id), image text, text text, bg text, t bigint not null);
 `);
+await pool.query(`
+alter table users add column if not exists banned boolean not null default false;
+create table if not exists blocks(blocker text references users(id), blocked text references users(id), primary key(blocker, blocked));
+create table if not exists reports(id serial primary key, reporter text references users(id), kind text not null, target text not null, reason text, t bigint not null, resolved boolean not null default false);
+`);
 await pool.query('delete from images where t<$1 and id not in (select image from posts where image is not null union select image from stories where image is not null)', [Date.now() - 86400000]);
 
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
+
+// حد لعدد الطلبات لكل عنوان IP (الصور مستثناة)
+const hits = new Map();
+setInterval(() => hits.clear(), 60000);
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' && req.path.startsWith('/images/')) return next();
+  const n = (hits.get(req.ip) || 0) + 1;
+  hits.set(req.ip, n);
+  if (n > 400) return res.status(429).json({ error: 'طلبات كثيرة، انتظر دقيقة' });
+  next();
+});
 app.get('/', (_, res) => res.sendFile('index.html', { root: process.cwd() }));
 app.get('/icon.png', (_, res) => res.sendFile('icon.png', { root: process.cwd() }));
 app.get('/manifest.webmanifest', (_, res) => res.type('application/manifest+json').sendFile('manifest.webmanifest', { root: process.cwd() }));
@@ -74,7 +92,7 @@ const wrap = fn => (req, res, next) => fn(req, res, next).catch(e => {
 const auth = wrap(async (req, res, next) => {
   const sid = getCookie(req, 'sid');
   const [u] = sid
-    ? await q('select u.* from sessions s join users u on u.id=s.uid where s.sid=$1 and s.exp>$2', [sid, Date.now()])
+    ? await q('select u.* from sessions s join users u on u.id=s.uid where s.sid=$1 and s.exp>$2 and not u.banned', [sid, Date.now()])
     : [];
   if (!u) return res.status(401).json({ error: 'سجّل دخولك أولاً' });
   req.user = u;
@@ -92,6 +110,7 @@ async function loadPosts(me, { id, by, following, search, reels } = {}) {
   else if (!id && !by) where.push('p.video is null');
   if (following) where.push('(p.uid in (select followee from follows where follower=$1) or p.uid=$1)');
   if (search) add('p.text ilike ?', '%' + search.replace(/[%_\\]/g, '\\$&') + '%');
+  where.push('p.uid not in (select blocked from blocks where blocker=$1) and p.uid not in (select blocker from blocks where blocked=$1) and p.uid not in (select id from users where banned)');
   const posts = await q(
     `select p.id, p.text, p.t, p.uid, p.image, p.video, u.name, u.picture,
        (select count(*)::int from likes l where l.post_id=p.id) as likes,
@@ -104,7 +123,7 @@ async function loadPosts(me, { id, by, following, search, reels } = {}) {
   const cm = await q(
     `select c.post_id, c.text, u.id, u.name, u.picture
      from comments c join users u on u.id=c.uid
-     where c.post_id = any($1) order by c.id`, [posts.map(p => p.id)]);
+     where c.post_id = any($1) and c.uid not in (select blocked from blocks where blocker=$2) and c.uid not in (select blocker from blocks where blocked=$2) and not u.banned order by c.id`, [posts.map(p => p.id), me.id]);
   return posts.map(p => ({
     id: p.id, text: p.text, t: Number(p.t), image: p.image, video: p.video,
     author: { id: p.uid, name: p.name, picture: p.picture, followed: p.followed },
@@ -136,6 +155,7 @@ app.post('/api/auth/google', wrap(async (req, res) => {
      returning *, (xmax = 0) as is_new`,
     [randomBytes(8).toString('hex'), p.sub, p.name || p.email, p.email, p.picture || '', Date.now()]);
 
+  if (u.banned) return res.status(403).json({ error: 'تم إيقاف هذا الحساب' });
   await q('delete from sessions where exp<$1', [Date.now()]);
   const sid = randomBytes(32).toString('hex');
   await q('insert into sessions(sid,uid,exp) values($1,$2,$3)', [sid, u.id, Date.now() + 30 * DAY]);
@@ -238,8 +258,9 @@ app.get('/api/users/:id', auth, wrap(async (req, res) => {
     `select id, name, picture, bio,
        (select count(*)::int from follows where followee=users.id) as followers,
        (select count(*)::int from follows where follower=users.id) as following,
-       exists(select 1 from follows where follower=$2 and followee=users.id) as followed
-     from users where id=$1`, [req.params.id, req.user.id]);
+       exists(select 1 from follows where follower=$2 and followee=users.id) as followed,
+       exists(select 1 from blocks where blocker=$2 and blocked=users.id) as blocked
+     from users where id=$1 and not banned and id not in (select blocker from blocks where blocked=$2)`, [req.params.id, req.user.id]);
   if (!u) return res.status(404).json({ error: 'المستخدم غير موجود' });
   res.json({ user: { ...u, bio: u.bio || '', mine: u.id === req.user.id }, posts: await loadPosts(req.user, { by: u.id }) });
 }));
@@ -248,6 +269,8 @@ app.post('/api/users/:id/follow', auth, wrap(async (req, res) => {
   if (req.params.id === req.user.id) return res.status(400).json({ error: 'ما تقدر تتابع نفسك' });
   const [t] = await q('select id from users where id=$1', [req.params.id]);
   if (!t) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const [bl] = await q('select 1 as x from blocks where (blocker=$1 and blocked=$2) or (blocker=$2 and blocked=$1)', [req.user.id, t.id]);
+  if (bl) return res.status(403).json({ error: 'ما تقدر تتابع هذا الحساب' });
   const del = await q('delete from follows where follower=$1 and followee=$2 returning 1', [req.user.id, t.id]);
   if (!del.length) {
     await q('insert into follows(follower,followee) values($1,$2) on conflict do nothing', [req.user.id, t.id]);
@@ -313,7 +336,7 @@ const peerOf = async id => (await q('select id, name, picture from users where i
 
 app.get('/api/dm', auth, wrap(async (req, res) => {
   const rows = await q(
-    `with m as (select *, case when sender=$1 then recipient else sender end as other from dms where sender=$1 or recipient=$1)
+    `with m as (select *, case when sender=$1 then recipient else sender end as other from dms where (sender=$1 or recipient=$1) and sender not in (select blocked from blocks where blocker=$1) and recipient not in (select blocked from blocks where blocker=$1) and sender not in (select blocker from blocks where blocked=$1) and recipient not in (select blocker from blocks where blocked=$1))
      select distinct on (m.other) m.other as id, u.name, u.picture, m.body, m.t, (m.sender=$1) as mine,
        (select count(*)::int from dms d where d.sender=m.other and d.recipient=$1 and not d.read) as unread
      from m join users u on u.id=m.other order by m.other, m.t desc`, [req.user.id]);
@@ -321,7 +344,7 @@ app.get('/api/dm', auth, wrap(async (req, res) => {
 }));
 
 app.get('/api/dmcount', auth, wrap(async (req, res) => {
-  const [r] = await q('select count(*)::int as n from dms where recipient=$1 and not read', [req.user.id]);
+  const [r] = await q('select count(*)::int as n from dms where recipient=$1 and not read and sender not in (select blocked from blocks where blocker=$1)', [req.user.id]);
   res.json({ count: r.n });
 }));
 
@@ -341,6 +364,8 @@ app.post('/api/dm/:uid', auth, wrap(async (req, res) => {
   if (req.params.uid === req.user.id) return res.status(400).json({ error: 'ما تقدر تراسل نفسك' });
   const peer = await peerOf(req.params.uid);
   if (!peer) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const [bl] = await q('select 1 as x from blocks where (blocker=$1 and blocked=$2) or (blocker=$2 and blocked=$1)', [req.user.id, peer.id]);
+  if (bl) return res.status(403).json({ error: 'ما تقدر ترسل لهذا الحساب' });
   const body = clean(req.body.body, 500);
   if (!body) return res.status(400).json({ error: 'الرسالة فاضية' });
   const [{ n }] = await q('select count(*)::int as n from dms where sender=$1 and t>$2', [req.user.id, Date.now() - 60000]);
@@ -356,7 +381,7 @@ app.get('/api/stories', auth, wrap(async (req, res) => {
   const rows = await q(
     `select s.id, s.uid, s.image, s.text, s.bg, s.t, u.name, u.picture
      from stories s join users u on u.id=s.uid
-     where s.t>$2 and (s.uid=$1 or s.uid in (select followee from follows where follower=$1))
+     where s.t>$2 and (s.uid=$1 or s.uid in (select followee from follows where follower=$1)) and s.uid not in (select blocked from blocks where blocker=$1) and s.uid not in (select blocker from blocks where blocked=$1) and not u.banned
      order by s.t asc`, [req.user.id, Date.now() - DAYMS]);
   const g = new Map();
   for (const r of rows) {
@@ -396,5 +421,175 @@ async function sweep() {
 }
 sweep().catch(console.error);
 setInterval(() => sweep().catch(console.error), 3600000);
+
+// ===== السلامة: تبليغ وحظر وحذف حساب =====
+app.post('/api/report', auth, wrap(async (req, res) => {
+  const kind = ['post', 'user'].includes(req.body.kind) ? req.body.kind : null;
+  const target = String(req.body.target || '').slice(0, 40);
+  if (!kind || !target) return res.status(400).json({ error: 'بلاغ غير صالح' });
+  const found = kind === 'post' ? await q('select 1 from posts where id=$1', [target]) : await q('select 1 from users where id=$1', [target]);
+  if (!found.length) return res.status(404).json({ error: 'العنصر غير موجود' });
+  const [{ n }] = await q('select count(*)::int as n from reports where reporter=$1 and t>$2', [req.user.id, Date.now() - 86400000]);
+  if (n >= 20) return res.status(429).json({ error: 'وصلت الحد اليومي للبلاغات' });
+  await q('insert into reports(reporter,kind,target,reason,t) values($1,$2,$3,$4,$5)', [req.user.id, kind, target, clean(req.body.reason, 100), Date.now()]);
+  res.json({ ok: true });
+}));
+
+app.post('/api/users/:id/block', auth, wrap(async (req, res) => {
+  if (req.params.id === req.user.id) return res.status(400).json({ error: 'ما تقدر تحظر نفسك' });
+  const [t] = await q('select id from users where id=$1', [req.params.id]);
+  if (!t) return res.status(404).json({ error: 'المستخدم غير موجود' });
+  const del = await q('delete from blocks where blocker=$1 and blocked=$2 returning 1', [req.user.id, t.id]);
+  if (!del.length) {
+    await q('insert into blocks(blocker,blocked) values($1,$2) on conflict do nothing', [req.user.id, t.id]);
+    await q('delete from follows where (follower=$1 and followee=$2) or (follower=$2 and followee=$1)', [req.user.id, t.id]);
+  }
+  res.json({ blocked: !del.length });
+}));
+
+app.delete('/api/me', auth, wrap(async (req, res) => {
+  const id = req.user.id;
+  const vids = (await q('select video from posts where uid=$1 and video is not null', [id])).map(r => r.video);
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    for (const sql of [
+      'delete from notifs where uid=$1 or actor=$1',
+      'delete from notifs where post_id in (select id from posts where uid=$1)',
+      'delete from dms where sender=$1 or recipient=$1',
+      'delete from comments where uid=$1',
+      'delete from likes where uid=$1',
+      'delete from follows where follower=$1 or followee=$1',
+      'delete from blocks where blocker=$1 or blocked=$1',
+      'delete from reports where reporter=$1',
+      'delete from stories where uid=$1',
+      'delete from posts where uid=$1',
+      'delete from images where uid=$1',
+      'delete from uploads where uid=$1',
+      'delete from sessions where uid=$1',
+      'delete from users where id=$1',
+    ]) await client.query(sql, [id]);
+    await client.query('commit');
+  } catch (e) { await client.query('rollback'); throw e; } finally { client.release(); }
+  for (const v of vids) await cloudDestroy(v);
+  res.setHeader('Set-Cookie', 'sid=; HttpOnly; Path=/; Max-Age=0');
+  res.json({ ok: true });
+}));
+
+// ===== لوحة المشرف (للبريد ADMIN_EMAIL فقط) =====
+const isAdmin = (req, res, next) =>
+  (req.user.email || '').toLowerCase() === ADMIN_EMAIL ? next() : res.status(403).json({ error: 'غير مصرح' });
+
+app.get('/api/admin/reports', auth, isAdmin, wrap(async (req, res) => {
+  const rows = await q(
+    `select r.id, r.kind, r.target, r.reason, r.t, ru.name as reporter,
+       p.text as ptext, p.uid as puid, p.image as pimage, p.video as pvideo, pu.name as pname, tu.name as tname
+     from reports r join users ru on ru.id=r.reporter
+     left join posts p on r.kind='post' and p.id=r.target
+     left join users pu on pu.id=p.uid
+     left join users tu on r.kind='user' and tu.id=r.target
+     where not r.resolved order by r.t desc limit 100`);
+  res.json(rows.map(r => ({
+    id: r.id, kind: r.kind, reason: r.reason, t: Number(r.t), reporter: r.reporter,
+    text: r.ptext, author: r.pname, media: !!(r.pimage || r.pvideo), userName: r.tname,
+  })));
+}));
+
+app.post('/api/admin/reports/:id', auth, isAdmin, wrap(async (req, res) => {
+  const [r] = await q('select * from reports where id=$1', [req.params.id]);
+  if (!r) return res.status(404).json({ error: 'البلاغ غير موجود' });
+  const act = req.body.action;
+  if (act === 'delete' && r.kind === 'post') {
+    const [d] = await q('delete from posts where id=$1 returning image, video', [r.target]);
+    if (d && d.image) await q('delete from images where id=$1', [d.image]);
+    if (d && d.video) await cloudDestroy(d.video);
+  }
+  if (act === 'ban') {
+    const uid = r.kind === 'user' ? r.target : (await q('select uid from posts where id=$1', [r.target]))[0]?.uid;
+    if (uid && uid !== req.user.id) {
+      await q('update users set banned=true where id=$1', [uid]);
+      await q('delete from sessions where uid=$1', [uid]);
+    }
+  }
+  await q('update reports set resolved=true where kind=$1 and target=$2', [r.kind, r.target]);
+  res.json({ ok: true });
+}));
+
+const ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>البلاغات – حمامة</title>
+<style>body{font-family:system-ui,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:20px;line-height:1.8}.c{border:1px solid #8884;border-radius:12px;padding:12px;margin:10px 0}button{margin:4px;padding:6px 14px;border-radius:99px;border:1px solid #8886;background:none;color:inherit;font:inherit}</style></head>
+<body><h1>البلاغات</h1><div id="l">جاري التحميل…</div><script>
+const l=document.getElementById('l');
+async function load(){
+ const r=await fetch('/api/admin/reports');
+ if(r.status===401||r.status===403){l.textContent='غير مصرح. سجّل دخول بحساب المشرف من الموقع الرئيسي أول.';return}
+ const d=await r.json();l.textContent='';
+ if(!d.length){l.textContent='ما فيه بلاغات 🎉';return}
+ d.forEach(x=>{const c=document.createElement('div');c.className='c';
+  const h=document.createElement('p');
+  h.textContent=(x.kind==='post'?'منشور من '+x.author+': '+(x.text||'(وسائط)')+(x.media?' [فيه صورة أو فيديو]':''):'مستخدم: '+x.userName)+' — السبب: '+x.reason+' — المبلّغ: '+x.reporter;
+  c.appendChild(h);
+  const add=(t,a)=>{const b=document.createElement('button');b.textContent=t;b.onclick=async()=>{await fetch('/api/admin/reports/'+x.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:a})});load()};c.appendChild(b)};
+  if(x.kind==='post')add('حذف المنشور','delete');
+  add('حظر الحساب','ban');add('تجاهل البلاغ','dismiss');l.appendChild(c)})}
+load();
+</script></body></html>`;
+app.get('/admin', (_, res) => res.type('html').send(ADMIN_HTML));
+
+// ===== صفحتا الخصوصية والشروط =====
+const page = (title, body) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – حمامة</title>
+<style>body{font-family:system-ui,Tahoma,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px 60px;line-height:1.9;color:#122033;background:#f3f8fa}h1{color:#0E7C86}h2{margin-top:28px;font-size:20px}a{color:#0E7C86}@media(prefers-color-scheme:dark){body{background:#0E1722;color:#E8EEF4}a,h1{color:#3CC2CC}}</style></head>
+<body><p><a href="/">← العودة إلى حمامة</a></p>${body}</body></html>`;
+
+const PRIVACY = `<h1>سياسة الخصوصية</h1>
+<p>حمامة موقع تواصل اجتماعي. توضح هذه الصفحة ما نجمعه من بيانات وكيف نستخدمها. آخر تحديث: ديسمبر 2026.</p>
+<h2>البيانات التي نجمعها</h2>
+<ul>
+<li>من حساب غوغل عند تسجيل الدخول: اسمك وبريدك الإلكتروني وصورتك الشخصية ومعرّف حسابك. لا نصل إلى رسائل بريدك ولا ملفاتك ولا جهات اتصالك.</li>
+<li>ما تنشره على الموقع: المنشورات والتعليقات والإعجابات والصور والفيديوهات (الريلز) والقصص والرسائل الخاصة والمتابعات وقوائم الحظر والبلاغات.</li>
+<li>ملف تعريف ارتباط (cookie) واحد ضروري لإبقائك مسجلاً دخولك. لا نستخدم ملفات تتبّع إعلانية.</li>
+</ul>
+<h2>كيف نستخدم بياناتك</h2>
+<p>نستخدمها فقط لتشغيل الموقع: عرض ملفك ومنشوراتك لغيرك، وإيصال الرسائل والإشعارات، وحماية المستخدمين ومنع الإساءة. لا نبيع بياناتك ولا نستخدمها للإعلانات.</p>
+<h2>من يرى بياناتك</h2>
+<ul>
+<li>اسمك وصورتك ومنشوراتك وريلاتك وملفك الشخصي ظاهرة للمستخدمين الآخرين.</li>
+<li>قصصك تظهر لمن يتابعك وتختفي بعد 24 ساعة.</li>
+<li>الرسائل الخاصة بينك وبين الطرف الآخر فقط، لكن قد يطلع مشرف الموقع على المحتوى المُبلَّغ عنه أو عند الضرورة التقنية أو القانونية.</li>
+</ul>
+<h2>الخدمات التي نعتمد عليها</h2>
+<p>Google (تسجيل الدخول)، وRender (الاستضافة)، وNeon (قاعدة البيانات)، وCloudinary (تخزين الفيديو ومعالجته). تعالج هذه الجهات البيانات وفق سياساتها، وقد تكون خوادمها خارج بلدك.</p>
+<h2>الاحتفاظ بالبيانات وحذفها</h2>
+<p>تستطيع حذف حسابك في أي وقت من ملفك الشخصي (زر «حذف حسابي»)، فتُحذف بياناتك ومنشوراتك وفيديوهاتك من الموقع. قد تبقى نسخ احتياطية أو سجلات تقنية لدى مزوّدي الخدمة لفترة قصيرة. القصص تُحذف تلقائياً بعد 24 ساعة.</p>
+<h2>الأطفال</h2>
+<p>الموقع غير موجّه لمن هم دون 13 سنة، ولا نجمع بياناتهم عن علم.</p>
+<h2>التغييرات والتواصل</h2>
+<p>قد نحدّث هذه السياسة، وسنعرض التاريخ أعلاه. للاستفسار أو طلب حذف بياناتك: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
+
+const TERMS = `<h1>شروط الاستخدام</h1>
+<p>باستخدامك حمامة فأنت توافق على هذه الشروط. آخر تحديث: ديسمبر 2026.</p>
+<h2>1. العمر والحساب</h2>
+<p>يجب أن يكون عمرك 13 سنة على الأقل. أنت مسؤول عن حسابك وعن كل ما يُنشر منه.</p>
+<h2>2. المحتوى الذي تنشره</h2>
+<p>تبقى مالك محتواك. بنشره تمنحنا ترخيصاً محدوداً لعرضه وتخزينه داخل الموقع لتشغيل الخدمة. تأكد أن لديك حق نشر ما ترفعه.</p>
+<h2>3. المحتوى الممنوع</h2>
+<ul>
+<li>المحتوى غير القانوني، أو الذي يروّج للكراهية أو العنصرية.</li>
+<li>التحرش والتهديد والابتزاز وانتحال شخصية الآخرين.</li>
+<li>المحتوى الجنسي، وأي محتوى يستغل الأطفال (ممنوع تماماً، وقد نبلّغ الجهات المختصة).</li>
+<li>العنف وإيذاء النفس أو الآخرين.</li>
+<li>السبام والاحتيال والروابط الضارة والبرمجيات الخبيثة.</li>
+<li>انتهاك حقوق الآخرين، ومنها حقوق النشر.</li>
+</ul>
+<h2>4. الإشراف</h2>
+<p>يمكنك التبليغ عن أي منشور أو مستخدم، وحظر من يزعجك. يحق لنا حذف أي محتوى مخالف وإيقاف الحسابات المخالفة دون إنذار مسبق.</p>
+<h2>5. الخدمة</h2>
+<p>تُقدَّم الخدمة «كما هي» دون ضمان، وقد تتوقف أو تتغير في أي وقت. لا نتحمل مسؤولية ما ينشره المستخدمون.</p>
+<h2>6. إنهاء الحساب</h2>
+<p>تستطيع حذف حسابك في أي وقت من ملفك الشخصي. وقد نوقف حسابك إذا خالفت هذه الشروط.</p>
+<h2>7. التعديلات والتواصل</h2>
+<p>قد نعدّل هذه الشروط، واستمرارك في الاستخدام يعني موافقتك عليها. للتواصل: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
+
+app.get('/privacy', (_, res) => res.type('html').send(page('سياسة الخصوصية', PRIVACY)));
+app.get('/terms', (_, res) => res.type('html').send(page('شروط الاستخدام', TERMS)));
 
 app.listen(PORT, () => console.log(`حمامة تعمل على المنفذ ${PORT}`));
