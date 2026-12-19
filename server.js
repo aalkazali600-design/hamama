@@ -447,6 +447,9 @@ app.post('/api/users/:id/block', auth, wrap(async (req, res) => {
   res.json({ blocked: !del.length });
 }));
 
+app.get('/api/blocks', auth, wrap(async (req, res) =>
+  res.json(await q('select u.id, u.name, u.picture from blocks b join users u on u.id=b.blocked where b.blocker=$1 and not u.banned order by u.name', [req.user.id]))));
+
 app.delete('/api/me', auth, wrap(async (req, res) => {
   const id = req.user.id;
   const vids = (await q('select video from posts where uid=$1 and video is not null', [id])).map(r => r.video);

@@ -344,6 +344,8 @@ function openReport(kind,id){rpt={kind,id};const s=$('#sheet');s.hidden=false;
  s.innerHTML=`<div class="sh-box"><div class="sh-h"><b>تبليغ</b><button class="plain" data-act="shx" aria-label="إغلاق">✕</button></div><p class="cnt">شنو المشكلة؟</p><div class="rsn">${['محتوى مسيء أو كراهية','تحرش أو تهديد','محتوى جنسي','عنف أو إيذاء','سبام أو احتيال','انتحال شخصية','أخرى'].map(r=>`<button class="btn ghost" data-act="repgo" data-r="${r}">${r}</button>`).join('')}</div></div>`}
 function openDel(){const s=$('#sheet');s.hidden=false;
  s.innerHTML=`<div class="sh-box"><div class="sh-h"><b>حذف الحساب</b><button class="plain" data-act="shx" aria-label="إغلاق">✕</button></div><p class="cnt">راح تنحذف كل بياناتك: منشوراتك وريلاتك وقصصك ورسائلك ومتابعاتك، وما يمكن استرجاعها.</p><form id="daf" style="display:flex;flex-direction:column;gap:10px"><input id="dai" placeholder="اكتب كلمة: حذف" aria-label="تأكيد" autocomplete="off" style="border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 14px"><p class="demo" id="dae" hidden></p><button class="btn" style="background:var(--like)">احذف حسابي نهائياً</button></form></div>`}
+async function openBlocks(){const l=await api('/blocks');const s=$('#sheet');s.hidden=false;
+ s.innerHTML=`<div class="sh-box"><div class="sh-h"><b>المحظورون</b><button class="plain" data-act="shx" aria-label="إغلاق">✕</button></div>${l.length?l.map(u=>`<div style="display:flex;align-items:center;gap:10px;margin:8px 0">${av(u)}<b style="flex:1">${esc(u.name)}</b><button class="btn ghost" data-act="ubl" data-uid="${u.id}">إلغاء الحظر</button></div>`).join(''):'<p class="cnt">ما حظرت أحد.</p>'}</div>`}
 function syncTabs(){document.querySelectorAll('#tabs [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab))}
 
 function render(){
@@ -354,7 +356,7 @@ function render(){
  $('#prof').innerHTML=one?'<button class="tag" data-act="back" style="margin-bottom:8px">→ رجوع</button>':prof&&pd?`<div class="card pf"><button class="tag" data-act="back" style="float:inline-start">→ رجوع</button>${av(pd)}<h2 style="margin:4px 0">${esc(pd.name)}</h2>
 <p class="cnt">${esc(pd.bio)||'ما كتب نبذة بعد'}</p>
 <div class="stats"><span><b>${pd.followers}</b> متابِع</span><span><b>${pd.following}</b> يتابع</span><span><b>${posts.length}</b> منشور</span></div>
-${pd.mine?(editBio?`<form id="bf"><textarea id="bt" maxlength="160" aria-label="النبذة">${esc(pd.bio)}</textarea><button class="btn" style="margin-top:8px">حفظ</button></form>`:'<button class="btn ghost" data-act="bio" style="margin-top:12px">تعديل النبذة</button> <button class="btn ghost" data-act="delacc" style="margin-top:12px">حذف حسابي</button> <a class="tag" href="/privacy" target="_blank">الخصوصية</a> · <a class="tag" href="/terms" target="_blank">الشروط</a>')
+${pd.mine?(editBio?`<form id="bf"><textarea id="bt" maxlength="160" aria-label="النبذة">${esc(pd.bio)}</textarea><button class="btn" style="margin-top:8px">حفظ</button></form>`:'<button class="btn ghost" data-act="bio" style="margin-top:12px">تعديل النبذة</button> <button class="btn ghost" data-act="bl" style="margin-top:12px">🚫 المحظورون</button> <button class="btn ghost" data-act="delacc" style="margin-top:12px">حذف حسابي</button> <a class="tag" href="/privacy" target="_blank">الخصوصية</a> · <a class="tag" href="/terms" target="_blank">الشروط</a>')
  :`<button class="btn ghost ${pd.followed?'on':''}" data-act="fol" data-uid="${pd.id}" style="margin-top:12px">${pd.followed?'تتابعه':'تابع'}</button> <button class="btn ghost" data-act="dmo" data-uid="${pd.id}" style="margin-top:12px">✉️ رسالة</button> <button class="btn ghost" data-act="blk" data-uid="${pd.id}" style="margin-top:12px">${pd.blocked?'إلغاء الحظر':'🚫 حظر'}</button> <button class="btn ghost" data-act="rep" data-kind="user" data-id="${pd.id}" style="margin-top:12px">⚑ تبليغ</button>`}</div>`:'';
  const none=prof?'ما فيه منشورات بعد.':tab==='following'?'تابع أشخاص عشان تشوف منشوراتهم هنا 🕊️':q?'ما لقينا نتائج لبحثك.':'ما فيه منشورات بعد. اكتب أول منشور!';
  $('#feed').innerHTML=posts.length?posts.map(p=>`<article class="card post" data-id="${p.id}"><button class="plain" data-act="prof" data-uid="${p.author.id}" aria-label="${esc(p.author.name)}">${av(p.author)}</button><div class="body">
@@ -414,6 +416,8 @@ document.addEventListener('click',async e=>{
   if(a==='repgo'){await api('/report',{method:'POST',body:{kind:rpt.kind,target:rpt.id,reason:b.dataset.r}});$('#sheet').hidden=true;flash('وصلنا بلاغك، شكراً 🙏');return}
   if(a==='blk'){const d=await api(`/users/${b.dataset.uid}/block`,{method:'POST'});flash(d.blocked?'تم الحظر':'انلغى الحظر');prof=null;return load()}
   if(a==='delacc'){openDel();return}
+  if(a==='bl'){await openBlocks();return}
+  if(a==='ubl'){await api(`/users/${b.dataset.uid}/block`,{method:'POST'});flash('انلغى الحظر');await openBlocks();return}
   if(a==='shx'){$('#sheet').hidden=true;return}
   if(a==='rnew'){$('#vfile').click();return}
   if(a==='rcm'){openSheet(id);return}
