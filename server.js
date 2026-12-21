@@ -6,6 +6,9 @@ import { randomBytes, createHash } from 'node:crypto';
 const { GOOGLE_CLIENT_ID, DATABASE_URL, PORT = 3000, NODE_ENV } = process.env;
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'aalkazali600@gmail.com';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || SUPPORT_EMAIL).toLowerCase();
+const OFFICIAL_EMAIL = (process.env.OFFICIAL_EMAIL || ADMIN_EMAIL).toLowerCase();
+const VERIFIED = (process.env.VERIFIED_EMAILS || OFFICIAL_EMAIL).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const SCORE = '((select count(*) from likes l where l.post_id=p.id) + 2*(select count(*) from comments c where c.post_id=p.id))';
 if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
   console.error('لازم تضيف GOOGLE_CLIENT_ID و DATABASE_URL في متغيرات البيئة');
   process.exit(1);
@@ -101,7 +104,7 @@ const auth = wrap(async (req, res, next) => {
 
 const pub = u => ({ id: u.id, name: u.name, picture: u.picture });
 
-async function loadPosts(me, { id, by, following, search, reels } = {}) {
+async function loadPosts(me, { id, by, following, search, reels, top } = {}) {
   const params = [me.id], where = [];
   const add = (sql, v) => { params.push(v); where.push(sql.replace('?', '$' + params.length)); };
   if (id) add('p.id=?', id);
@@ -110,6 +113,7 @@ async function loadPosts(me, { id, by, following, search, reels } = {}) {
   else if (!id && !by) where.push('p.video is null');
   if (following) where.push('(p.uid in (select followee from follows where follower=$1) or p.uid=$1)');
   if (search) add('p.text ilike ?', '%' + search.replace(/[%_\\]/g, '\\$&') + '%');
+  if (top) where.push(`p.t>${Date.now() - 604800000}`);
   where.push('p.uid not in (select blocked from blocks where blocker=$1) and p.uid not in (select blocker from blocks where blocked=$1) and p.uid not in (select id from users where banned)');
   const posts = await q(
     `select p.id, p.text, p.t, p.uid, p.image, p.video, u.name, u.picture,
@@ -118,7 +122,7 @@ async function loadPosts(me, { id, by, following, search, reels } = {}) {
        exists(select 1 from follows f where f.follower=$1 and f.followee=p.uid) as followed
      from posts p join users u on u.id=p.uid
      ${where.length ? 'where ' + where.join(' and ') : ''}
-     order by p.t desc limit 100`, params);
+     order by ${top ? SCORE + ' desc, ' : ''}p.t desc limit 100`, params);
   if (!posts.length) return [];
   const cm = await q(
     `select c.post_id, c.text, u.id, u.name, u.picture
@@ -176,6 +180,7 @@ app.post('/api/logout', wrap(async (req, res) => {
 app.get('/api/posts', auth, wrap(async (req, res) => res.json(await loadPosts(req.user, {
   following: req.query.feed === 'following',
   reels: req.query.feed === 'reels',
+  top: req.query.feed === 'top',
   search: clean(req.query.q, 50),
 }))));
 
@@ -446,6 +451,24 @@ app.post('/api/users/:id/block', auth, wrap(async (req, res) => {
   }
   res.json({ blocked: !del.length });
 }));
+
+app.get('/api/suggest', auth, wrap(async (req, res) => {
+  const rows = await q(
+    `select u.id, u.name, u.picture, coalesce(u.bio,'') as bio, (lower(u.email)=$2) as official,
+       (select count(*)::int from follows where followee=u.id) as followers,
+       (select count(*)::int from posts p where p.uid=u.id and p.t>$3) as recent
+     from users u
+     where u.id<>$1 and not u.banned
+       and u.id not in (select followee from follows where follower=$1)
+       and u.id not in (select blocked from blocks where blocker=$1)
+       and u.id not in (select blocker from blocks where blocked=$1)
+     order by (lower(u.email)=$2) desc, recent desc, followers desc, u.created desc limit 8`,
+    [req.user.id, OFFICIAL_EMAIL, Date.now() - 30 * 86400000]);
+  res.json(rows.map(r => ({ id: r.id, name: r.name, picture: r.picture, bio: r.bio, official: r.official, followers: r.followers, followed: false })));
+}));
+
+app.get('/api/verified', auth, wrap(async (req, res) =>
+  res.json((await q('select id from users where lower(email)=any($1) and not banned', [VERIFIED])).map(r => r.id))));
 
 app.get('/api/blocks', auth, wrap(async (req, res) =>
   res.json(await q('select u.id, u.name, u.picture from blocks b join users u on u.id=b.blocked where b.blocker=$1 and not u.banned order by u.name', [req.user.id]))));
