@@ -7,7 +7,6 @@ const { GOOGLE_CLIENT_ID, DATABASE_URL, PORT = 3000, NODE_ENV } = process.env;
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'aalkazali600@gmail.com';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || SUPPORT_EMAIL).toLowerCase();
 const OFFICIAL_EMAIL = (process.env.OFFICIAL_EMAIL || ADMIN_EMAIL).toLowerCase();
-const VERIFIED = (process.env.VERIFIED_EMAILS || OFFICIAL_EMAIL).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const SCORE = '((select count(*) from likes l where l.post_id=p.id) + 2*(select count(*) from comments c where c.post_id=p.id))';
 if (!GOOGLE_CLIENT_ID || !DATABASE_URL) {
   console.error('لازم تضيف GOOGLE_CLIENT_ID و DATABASE_URL في متغيرات البيئة');
@@ -466,9 +465,6 @@ app.get('/api/suggest', auth, wrap(async (req, res) => {
     [req.user.id, OFFICIAL_EMAIL, Date.now() - 30 * 86400000]);
   res.json(rows.map(r => ({ id: r.id, name: r.name, picture: r.picture, bio: r.bio, official: r.official, followers: r.followers, followed: false })));
 }));
-
-app.get('/api/verified', auth, wrap(async (req, res) =>
-  res.json((await q('select id from users where lower(email)=any($1) and not banned', [VERIFIED])).map(r => r.id))));
 
 app.get('/api/blocks', auth, wrap(async (req, res) =>
   res.json(await q('select u.id, u.name, u.picture from blocks b join users u on u.id=b.blocked where b.blocker=$1 and not u.banned order by u.name', [req.user.id]))));
